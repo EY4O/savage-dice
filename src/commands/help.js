@@ -130,6 +130,7 @@ const PAGES = {
       '`/npc attack` attack a player: rolls to hit, rolls damage, and can apply Shaken/Wounds to their sheet.',
       '`/npc damage` the players hit an NPC.',
       '`/npc trait` · `view` · `list` · `copy` · `reset` · `set` · `skill` · `add-attack` · `delete`',
+      '📖 **Prepared campaigns:** `/prep prompt idea:"…"` gives you a prompt for Claude or ChatGPT. It writes the campaign as a file; `/prep import` loads its NPCs (with stats) and scenes, and `/prep show` walks through the scenes.',
       '',
       '**Secret rolls**',
       '`/dm trait trait:Notice` rolls for the whole party (or one `target`) behind the screen.',

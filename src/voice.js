@@ -151,12 +151,12 @@ export async function handleComponent(interaction, { db, client }) {
 export const privateGroup = {
   type: 2,
   name: 'private',
-  description: 'A private voice chat with one player',
+  description: 'Private voice chat with one player',
   options: [
     {
-      type: 1, name: 'invite', description: 'Let a player into GM Private for a private word (they get a link)',
+      type: 1, name: 'invite', description: 'Let a player into GM Private (they get a link)',
       options: [{ type: 6, name: 'player', description: 'Who to talk to', required: true }],
     },
-    { type: 1, name: 'end', description: 'Close GM Private again: invited players lose access' },
+    { type: 1, name: 'end', description: 'Close GM Private again' },
   ],
 };

@@ -45,9 +45,9 @@ const ids = (rows) => rows.flatMap((row) => row.toJSON().components.map((c) => c
 
 // ---------- hiding GM commands ----------
 
-test('/gm, /dm and /npc are hidden from players by default; everything else is visible', () => {
+test('/gm, /dm, /npc and /prep are hidden from players by default; everything else is visible', () => {
   const hidden = commandData.filter((c) => c.default_member_permissions != null).map((c) => c.name).sort();
-  assert.deepEqual(hidden, ['dm', 'gm', 'npc']);
+  assert.deepEqual(hidden, ['dm', 'gm', 'npc', 'prep']);
 });
 
 // ---------- roll buttons ----------

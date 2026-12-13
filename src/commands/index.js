@@ -30,13 +30,14 @@ import * as rollPanel from '../rollPanel.js';
 import * as combatButtons from '../combatButtons.js';
 import * as heroBuilder from '../heroBuilder.js';
 import * as voice from '../voice.js';
+import * as prep from '../prep.js';
 
 const all = [
   help, tutorial, campaign, session, schedule,
   roll, trait, attack, damage, r, saved,
   sheet, gear, advance, status, condition, benny,
   init, task, gm, dm, npc,
-  skill, edge, power, accessibility, feedback,
+  skill, edge, power, accessibility, feedback, prep,
 ];
 
 export const commands = new Map(all.map((c) => [c.data.name, c]));
@@ -77,4 +78,5 @@ export const buttonHandlers = [
   [combatButtons.PREFIX, combatButtons.handleComponent],
   [heroBuilder.PREFIX, heroBuilder.handleComponent],
   [voice.PREFIX, voice.handleComponent],
+  [prep.PREFIX, prep.handleComponent],
 ];

@@ -95,6 +95,15 @@ CREATE TABLE IF NOT EXISTS archive (
   data        TEXT NOT NULL,          -- the full row as JSON
   archived_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+-- The GM's imported campaign plan (/gm prep import): its title and pitch, and the scenes in order.
+CREATE TABLE IF NOT EXISTS prep (
+  guild_id    TEXT PRIMARY KEY,
+  name        TEXT NOT NULL,
+  pitch       TEXT NOT NULL DEFAULT '',
+  scenes      TEXT NOT NULL DEFAULT '[]',  -- JSON [{title, summary, gm_notes, npcs: [names], loot: [text]}]
+  imported_by TEXT,
+  imported_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 -- The Dramatic Task in progress, if any (one per server).
 CREATE TABLE IF NOT EXISTS dramatic_tasks (
   guild_id   TEXT PRIMARY KEY,
@@ -404,6 +413,18 @@ export function openDb(path) {
     },
     endEncounter(guildId) {
       q.delEnc.run(guildId);
+    },
+
+    // ---- imported campaign plan ----
+    getPrep(guildId) {
+      const row = db.prepare('SELECT * FROM prep WHERE guild_id = ?').get(guildId);
+      return row ? { ...row, scenes: JSON.parse(row.scenes) } : null;
+    },
+    savePrep(guildId, { name, pitch = '', scenes = [] }, by = null) {
+      db.prepare(`INSERT INTO prep (guild_id, name, pitch, scenes, imported_by) VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(guild_id) DO UPDATE SET name = excluded.name, pitch = excluded.pitch, scenes = excluded.scenes,
+          imported_by = excluded.imported_by, imported_at = datetime('now')`)
+        .run(guildId, name, pitch, JSON.stringify(scenes), by);
     },
 
     // ---- campaigns (playthroughs) ----

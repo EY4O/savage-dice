@@ -19,6 +19,7 @@ It rolls the dice, keeps everyone's character sheets, deals the initiative cards
 - 🏠 **Private character rooms**: each hero gets a channel only their player and the GMs can see, with their live sheet, backstory and any handouts the GM leaves.
 - ⏳ **Dramatic Tasks, Advances, Conditions**: race-the-clock challenges, levelling up (with Rank checks), Distracted, Vulnerable, Stunned and the rest.
 - 📅 **Scheduling**: set the next game once and everyone sees it in their own time zone, with a reminder ping before it starts. A read-only `📅-next-game` channel at the very top always shows when it is.
+- 📖 **Prepared campaigns**: `/prep prompt` gives the GM a ready-made prompt for Claude or ChatGPT. The AI writes the campaign as a JSON file, and `/prep import` loads it: NPCs with full stats (ready for fights), and the scenes in order with GM notes and loot, shown by `/prep show`.
 - 🔊 **Voice channels**: **🎲 Table Voice** for the whole party, and **🔒 GM Private**, which only GMs see. `/gm private invite player:@someone` lets one player in for a private word.
 - 🎓 **Tutorials**: a 10-minute practice adventure for new players, and a hands-on tour for GMs.
 - ♿ **Plain-text mode** for screen readers: results in plain words, without emoji or symbols.
@@ -178,6 +179,7 @@ GM-only commands live under **`/gm`** (plus `/dm` and `/npc`). All three are hid
 | `/condition add npc:…` | Put a condition on an NPC or a hero. |
 | `/gm session start`, `end` | Track sessions; `end` posts a recap with everyone's notes. |
 | `/gm schedule set date:friday time:7:30pm timezone:Europe/London repeat:Every week` | Set the next game, with reminder pings. Dates: `friday`, `tomorrow`, `Dec 20`, `20 December` or `2026-12-20`. `/gm schedule cancel` |
+| `/prep prompt idea:"…" sessions:4 players:3` · `/prep import file:` · `/prep show scene:` | GM only. Get the prompt for Claude or ChatGPT, load the campaign file it writes (checked first: nothing changes if it has mistakes), and read the plan scene by scene. Importing again replaces the scenes; NPCs with the same name are kept unless `replace:True`. |
 | `/gm private invite player:@someone` · `/gm private end` | Let one player into the GM-only **🔒 GM Private** voice channel (they get a direct message with the link), and shut it again. |
 | `/gm campaign new`, `restore` | Start a new adventure. Old heroes are saved, not deleted, and can be brought back. |
 | `/dm rooms` | Turn character rooms on or off. `clean_up:True` deletes rooms of retired heroes. |
@@ -253,6 +255,9 @@ src/
   schedule.js           /schedule: dates, time zones, reminders
   scheduleChannel.js    the read-only #📅-next-game channel and its live card
   voice.js              Table Voice and GM Private voice channels, /gm private
+  campaignPack.js       reads and checks campaign files (format "savage-dice-campaign", version 1)
+  campaignPrompt.js     the prompt for Claude or ChatGPT, with a small example file
+  prep.js               /prep: prompt, import, show
   heroBuilder.js        "Make my hero": the step-by-step builder behind a button in #how-to-play
   plainText.js          plain-text versions of messages for screen readers
   skillinfo.js          /skill reference (our own summaries, not rulebook text)
