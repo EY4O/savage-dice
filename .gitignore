@@ -1,0 +1,15 @@
+# Your bot token lives here: never commit it.
+.env
+.env.*
+!.env.example
+
+# The database (your characters and campaigns)
+data/
+*.db
+*.db-shm
+*.db-wal
+
+node_modules/
+*.log
+*.lnk
+.claude/

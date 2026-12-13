@@ -1,0 +1,19 @@
+{
+  "name": "savage-worlds-bot",
+  "version": "0.1.0",
+  "description": "Discord bot for Savage Worlds Adventure Edition: dice, character sheets, Bennies, Action Deck and a private DM screen",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "deploy": "node src/deploy-commands.js",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "discord.js": "^14.16.3",
+    "dotenv": "^16.4.5"
+  }
+}
