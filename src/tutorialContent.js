@@ -165,7 +165,7 @@ export const STEPS = [
       '**Wounds** 🩸: each one gives −1 to all your rolls. You can take 3. Spend a Benny to roll Vigor and maybe ignore them: `/status soak wounds:1`.',
       'Your sheet updates by itself. Check it with `/status show`.',
     ],
-    todo: ['**If you were hit:** try `/status soak` (wounds) or `/status recover` (Shaken).', '**Everyone else:** keep attacking!'],
+    todo: ['**If you were hit:** press **Soak with a Benny** under the hit, or type `/status soak` (wounds) or `/status recover` (Shaken).', '**Everyone else:** keep attacking!'],
   },
   {
     id: 'round2',

@@ -11,6 +11,7 @@ import { syncCharacter } from '../sheetsChannel.js';
 import { damageLine } from './attack.js';
 import { WILD_CARD_NPC_BENNIES } from './benny.js';
 import { ARCHETYPES, generateNpcs } from '../npcGenerator.js';
+import { nextIfTurn, soakRow } from '../combatButtons.js';
 
 export const MODAL_ID = 'npc-import';
 
@@ -118,6 +119,55 @@ export async function handleModal(interaction, { db }) {
   });
 }
 
+/**
+ * An NPC attacks a hero (or nobody in particular). Returns {error} or
+ * {out: the GM's full result, publicLine: what the table may see, soak: {charId, wounds} | null}.
+ */
+export async function npcAttack({ db, client }, npc, weapon, target, { tn, modifier = 0, damageBonus = 0, apply = false } = {}) {
+  const wild = Boolean(npc.wild_card);
+  const name = `**${esc(npc.name)}**`;
+  let res;
+  try {
+    res = resolveAttack({ attacker: npc, attackerWild: wild, weapon, defender: target, defenderIsNpc: false, tn, modifier, damageBonus });
+  } catch (err) {
+    if (err instanceof DiceError) return { error: `⚠️ ${err.message}` };
+    throw err;
+  }
+  const vs = target ? ` → ${esc(target.name)} (${/fighting/i.test(weapon.skill) ? `Parry ${res.def.parry}` : `TN ${res.target}`})` : '';
+  let out = `🎩 ${formatTrait({ who: npc.name, label: `${weapon.name}${vs}`, r: res.atk.r, note: res.atk.note })}`;
+  let publicLine = `⚔️ ${name} attacks${target ? ` **${esc(target.name)}**` : ''} with ${esc(weapon.name)}: `;
+  let soak = null;
+
+  if (!res.dmg) {
+    out += '\n🛡️ Miss.';
+    publicLine += 'miss!';
+  } else {
+    out += `\n${damageLine(res.dmg, weapon.ap)}${res.atk.r.raises ? ' (incl. +d6 raise)' : ''}`;
+    if (res.hit) {
+      out += ` vs Toughness ${res.hit.effective}`;
+      const { fields, text } = hitChanges(target, res.hit, true);
+      let updated = target;
+      if (apply && Object.keys(fields).length) {
+        updated = db.updateCharacter(target.id, fields);
+        await syncCharacter(client, db, updated);
+        out += ` → ${text}\n✍️ Applied: **${esc(target.name)}** ${statusLine(updated)}`;
+      } else {
+        out += ` → ${text}${Object.keys(fields).length ? ' *(not applied; use apply:True)*' : ''}`;
+      }
+      publicLine += res.hit.shaken ? `hit! **${esc(target.name)}**: ${text}` : 'hit, but it bounces off!';
+      if (res.hit.wounds > 0 && apply && updated.bennies > 0) {
+        soak = { charId: target.id, wounds: Math.min(res.hit.wounds, 4) };
+        publicLine += `\n-# ${esc(target.name)} can spend a Benny to soak it: the button below, or \`/status soak wounds:${soak.wounds}\``;
+      } else if (res.hit.wounds > 0) {
+        publicLine += `\n-# ${esc(target.name)} can try \`/status soak wounds:${res.hit.wounds}\``;
+      }
+    } else {
+      publicLine += `hit for **${res.dmg.total}** damage${weapon.ap ? ` (AP ${weapon.ap})` : ''}!`;
+    }
+  }
+  return { out, publicLine, soak };
+}
+
 function getNpcOrReply(interaction, db) {
   const npc = findNpc(interaction, db, interaction.options.getString('npc', true));
   if (!npc) interaction.reply(ephemeral('No NPC by that name. `/npc list` shows them all.'));
@@ -172,42 +222,15 @@ export async function execute(interaction, ctx) {
       const target = o.getString('target') ? findTarget(interaction, db, o.getString('target')) : null;
       if (o.getString('target') && !target) return interaction.reply(ephemeral('No character by that name.'));
 
-      let res;
-      try {
-        res = resolveAttack({
-          attacker: npc, attackerWild: wild, weapon, defender: target, defenderIsNpc: false,
-          tn: o.getInteger('tn') ?? undefined, modifier: o.getInteger('modifier') ?? 0, damageBonus: o.getInteger('damage_bonus') ?? 0,
-        });
-      } catch (err) {
-        if (err instanceof DiceError) return interaction.reply(ephemeral(`⚠️ ${err.message}`));
-        throw err;
-      }
-      const vs = target ? ` → ${esc(target.name)} (${/fighting/i.test(weapon.skill) ? `Parry ${res.def.parry}` : `TN ${res.target}`})` : '';
-      let out = `🎩 ${formatTrait({ who: npc.name, label: `${weapon.name}${vs}`, r: res.atk.r, note: res.atk.note })}`;
-      let publicLine = `⚔️ ${name} attacks${target ? ` **${esc(target.name)}**` : ''} with ${esc(weapon.name)}: `;
-
-      if (!res.dmg) {
-        out += '\n🛡️ Miss.';
-        publicLine += 'miss!';
-      } else {
-        out += `\n${damageLine(res.dmg, weapon.ap)}${res.atk.r.raises ? ' (incl. +d6 raise)' : ''}`;
-        if (res.hit) {
-          out += ` vs Toughness ${res.hit.effective}`;
-          const { fields, text } = hitChanges(target, res.hit, true);
-          if (o.getBoolean('apply') && Object.keys(fields).length) {
-            const updated = db.updateCharacter(target.id, fields);
-            await syncCharacter(client, db, updated);
-            out += ` → ${text}\n✍️ Applied: **${esc(target.name)}** ${statusLine(updated)}`;
-          } else {
-            out += ` → ${text}${Object.keys(fields).length ? ' *(not applied; use apply:True)*' : ''}`;
-          }
-          publicLine += res.hit.shaken ? `hit! **${esc(target.name)}**: ${text}` : 'hit, but it bounces off!';
-          if (res.hit.wounds > 0) publicLine += `\n-# ${esc(target.name)} can try \`/status soak wounds:${res.hit.wounds}\``;
-        } else {
-          publicLine += `hit for **${res.dmg.total}** damage${weapon.ap ? ` (AP ${weapon.ap})` : ''}!`;
-        }
-      }
-      return gmReply(interaction, db, out, publicLine);
+      const r = await npcAttack(ctx, npc, weapon, target, {
+        tn: o.getInteger('tn') ?? undefined, modifier: o.getInteger('modifier') ?? 0,
+        damageBonus: o.getInteger('damage_bonus') ?? 0, apply: o.getBoolean('apply') ?? false,
+      });
+      if (r.error) return interaction.reply(ephemeral(r.error));
+      // The GM's own result gets a Next turn button if it's this NPC's turn; the public line a Soak button.
+      await interaction.reply({ content: r.out.slice(0, 2000), components: nextIfTurn(db, interaction.guildId, `npc:${npc.id}`), flags: gmFlags(interaction, db), allowedMentions: { parse: [] } });
+      if (o.getBoolean('reveal')) await interaction.followUp({ content: r.publicLine.slice(0, 2000), components: r.soak ? [soakRow(r.soak)] : [], allowedMentions: { parse: [] } });
+      return;
     }
 
     case 'trait': {

@@ -3,6 +3,8 @@ import { DiceError } from '../dice.js';
 import { EPHEMERAL, ephemeral, esc, findNpc, formatTrait, isGm, resolveCharacter } from '../util.js';
 import { resolveAttack, rollDamage, hitChanges } from '../actions.js';
 import { statusLine } from '../swade.js';
+import { nextIfTurn } from '../combatButtons.js';
+import { markActed } from '../turns.js';
 
 export const data = new SlashCommandBuilder()
   .setName('attack')
@@ -50,7 +52,10 @@ export async function execute(interaction, { db }) {
     foe, tn: o.getInteger('tn'), modifier: o.getInteger('modifier') ?? 0, damageBonus: o.getInteger('damage_bonus') ?? 0,
   });
   if (err) return interaction.reply(ephemeral(err));
-  await interaction.reply({ content, flags: o.getBoolean('secret') ? EPHEMERAL : undefined, allowedMentions: { parse: [] } });
+  markActed(db, interaction.guildId, `pc:${char.id}`);
+  // On your turn in a fight, the result comes with a Next turn button.
+  const components = o.getBoolean('secret') ? [] : nextIfTurn(db, interaction.guildId, `pc:${char.id}`);
+  await interaction.reply({ content, components, flags: o.getBoolean('secret') ? EPHEMERAL : undefined, allowedMentions: { parse: [] } });
 }
 
 /** Roll an attack (and damage on a hit); against a foe, apply the result to it. Shared by /attack, sheet buttons and saved rolls. */

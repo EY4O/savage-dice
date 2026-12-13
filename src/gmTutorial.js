@@ -11,7 +11,8 @@ const PRACTICE = /^practice\b/i;
 
 export function stepPayload(state) {
   const step = GM_STEPS[state.step];
-  const body = step.how.map((x) => `• ${x}`);
+  // A blank string is a gap, a line that is only bold text is a heading, the rest are bullets.
+  const body = step.how.map((x) => (x === '' || /^\*\*[^*]+\*\*$/.test(x) ? x : `• ${x}`));
   if (state.track === 'new' && step.rules?.length) body.push('', '**📘 The rules behind it**', ...step.rules.map((x) => `• ${x}`));
   const embed = new EmbedBuilder().setTitle(step.title).setColor(0xc9a227).setDescription(body.join('\n').slice(0, 4096));
   embed.addFields({ name: '👉 Try it', value: step.todo.join('\n').slice(0, 1024) });

@@ -27,6 +27,7 @@ import * as gear from './gear.js';
 import * as feedback from './feedback.js';
 import { autocomplete } from '../util.js';
 import * as rollPanel from '../rollPanel.js';
+import * as combatButtons from '../combatButtons.js';
 
 const all = [
   help, tutorial, campaign, session, schedule,
@@ -70,4 +71,5 @@ export const buttonHandlers = [
   [help.BUTTON_PREFIX, help.handleButton],
   [tutorial.BUTTON_PREFIX, tutorial.handleButton],
   [rollPanel.PREFIX, rollPanel.handleComponent],
+  [combatButtons.PREFIX, combatButtons.handleComponent],
 ];

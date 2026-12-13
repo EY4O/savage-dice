@@ -1,6 +1,7 @@
 import { SlashCommandBuilder } from 'discord.js';
 import { EPHEMERAL, ephemeral, formatTrait, resolveCharacter } from '../util.js';
 import { rollTraitFor } from '../actions.js';
+import { markActed } from '../turns.js';
 
 export const data = new SlashCommandBuilder()
   .setName('trait')
@@ -19,6 +20,7 @@ export async function execute(interaction, { db }) {
     modifier: o.getInteger('modifier') ?? 0,
     tn: o.getInteger('tn') ?? 4,
   });
+  markActed(db, interaction.guildId, `pc:${char.id}`);
   await interaction.reply({
     content: formatTrait({ who: char.name, label, r, note }),
     flags: o.getBoolean('secret') ? EPHEMERAL : undefined,

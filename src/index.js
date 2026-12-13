@@ -23,6 +23,8 @@ const ctx = { db, client, dbPath };
 
 client.once(Events.ClientReady, (c) => {
   console.log(`Logged in as ${c.user.tag}, serving ${c.guilds.cache.size} server(s).`);
+  // View/Send/Embed/History/Manage Messages, plus Manage Channels and Manage Roles for the server setup.
+  console.log(`Invite me to a server: https://discord.com/oauth2/authorize?client_id=${c.application.id}&scope=bot+applications.commands&permissions=268528656`);
   startScheduler(client, db);
 });
 

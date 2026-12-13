@@ -6,12 +6,13 @@ import { ATTRIBUTES, ATTRIBUTE_NAMES } from './swade.js';
 import { rollTraitFor } from './actions.js';
 import { ephemeral, esc, formatTrait, isGm } from './util.js';
 import { attackResult } from './commands/attack.js';
+import { markActed } from './turns.js';
 
 export const PREFIX = 'roll:';
 const MAX_OPTIONS = 25; // Discord's limit per menu
 
 /** Everything rollable on a sheet, as menu options: attributes first, then skills A–Z. */
-function traitOptions(char) {
+export function traitOptions(char) {
   const attrs = ATTRIBUTES.map((a) => ({ label: `${ATTRIBUTE_NAMES[a]} ${char[a]}`, value: ATTRIBUTE_NAMES[a] }));
   const skills = Object.entries(char.skills ?? {})
     .sort(([a], [b]) => a.localeCompare(b))
@@ -83,6 +84,7 @@ export async function handleComponent(interaction, { db }) {
     return interaction.reply(ephemeral('Unknown button.'));
   }
 
+  markActed(db, interaction.guildId, `pc:${char.id}`);
   // A menu keeps showing what was picked, so picking the same skill twice wouldn't fire. Reset it, then post the roll.
   if (interaction.isStringSelectMenu()) {
     await interaction.update({ components: rollComponents(char, db.listSaved(char.guild_id, char.user_id)) });

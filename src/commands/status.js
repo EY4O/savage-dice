@@ -3,6 +3,7 @@ import { ephemeral, esc, formatTrait, resolveCharacter } from '../util.js';
 import { statusLine, toughnessOf, damageVsToughness } from '../swade.js';
 import { rollTraitFor, hitChanges, soak } from '../actions.js';
 import { syncCharacter } from '../sheetsChannel.js';
+import { soakRow } from '../combatButtons.js';
 
 const nameOpt = (o) => o.setName('name').setDescription('Which character (default: active one)').setAutocomplete(true);
 const playerOpt = (o) => o.setName('player').setDescription("GM only: another player's character");
@@ -56,8 +57,9 @@ export async function execute(interaction, ctx) {
     const { fields, text } = hitChanges(char, hit, true);
     const updated = Object.keys(fields).length ? await save(ctx, char, fields) : char;
     let msg = `💥 ${who} takes **${amount}** damage${ap ? ` (AP ${ap})` : ''} vs Toughness ${hit.effective} → ${text}\n${statusLine(updated)}`;
-    if (hit.wounds > 0 && updated.bennies > 0) msg += `\n-# Soak it with \`/status soak wounds:${Math.min(hit.wounds, 4)}\``;
-    return interaction.reply(msg);
+    const canSoak = hit.wounds > 0 && updated.bennies > 0;
+    if (canSoak) msg += '\n-# Spend a Benny to soak it with the button below.';
+    return interaction.reply({ content: msg, components: canSoak ? [soakRow({ charId: char.id, wounds: Math.min(hit.wounds, 4) })] : [] });
   }
 
   if (sub === 'soak') {

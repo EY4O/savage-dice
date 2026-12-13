@@ -14,7 +14,7 @@ It rolls the dice, keeps everyone's character sheets, deals the initiative cards
 
 - 🎲 **Dice that "ace"**: every die rerolls and adds when it hits its highest number. Trait rolls add the **Wild Die**, and the bot tells you if you succeeded, how many **raises** you got, or if it was a **critical failure**.
 - 📜 **Character sheets**: attributes, skills, Edges, Hindrances, weapons, Bennies. Parry and Toughness are worked out for you. Your sheet has **roll buttons**, so you don't have to type anything.
-- ⚔️ **Fights**: the Action Deck deals initiative cards (Jokers and all). Hits are compared to Toughness, and Shaken and Wounds are written onto the sheet.
+- ⚔️ **Fights**: the Action Deck deals initiative cards (Jokers and all). Hits are compared to Toughness, and Shaken and Wounds are written onto the sheet. **Buttons** run the fight: Next turn, Deal next round, Recover, Soak with a Benny, and a private actions panel for each hero (attack a foe, roll a skill) and each NPC, so nobody has to remember a command.
 - 🙈 **A private GM screen**: secret rolls, NPCs and monsters (paste a stat block and it reads it), attacks against the heroes.
 - 🏠 **Private character rooms**: each hero gets a channel only their player and the GMs can see, with their live sheet, backstory and any handouts the GM leaves.
 - ⏳ **Dramatic Tasks, Advances, Conditions**: race-the-clock challenges, levelling up (with Rank checks), Distracted, Vulnerable, Stunned and the rest.
@@ -170,7 +170,7 @@ GM-only commands live under **`/gm`** (plus `/dm` and `/npc`). All three are hid
 | `/npc attack npc:Orc attack:Axe target:Red apply:True` | Roll an NPC's attack against a hero's Parry, then damage against their Toughness, and write the result on their sheet. |
 | `/npc generate kind:Bandit count:4` | Instant NPCs when the players go somewhere you didn't plan: bandits, guards, cultists, townsfolk, merchants, a captain (a Wild Card) or wolves. Each one is a little different, and people get a name, a quirk and something they want. Groups are numbered ("Bandit 1", "Bandit 2"…). |
 | `/npc trait`, `damage`, `copy`, `view`, `list`, `set`, `skill`, `add-attack`, `reset`, `delete` | Run your NPCs. `copy` makes "Orc 2", "Orc 3"… from one stat block. |
-| `/gm init start`, `add`, `deal`, `next`, `remove`, `end` | Run a fight with the Action Deck. Jokers give everyone a Benny. |
+| `/gm init start`, `add`, `deal`, `next`, `remove`, `end` | Run a fight with the Action Deck. Jokers give everyone a Benny. After `start`, buttons do the rest: add NPCs from a menu, deal, next turn (the GM or the player whose turn it is), recover, soak, and each NPC's attacks. |
 | `/gm task start`, `next`, `tokens`, `end` | Dramatic Tasks: tokens to earn before the rounds run out. |
 | `/gm benny give`, `gm`, `reset` | Hand out Bennies; `reset` at the start of a session. |
 | `/gear add item:Ruby player:@someone` | Hand out loot (or take money with `/gear money`). |
@@ -244,6 +244,7 @@ src/
   npcGenerator.js       /npc generate: archetypes, names, quirks
   serverSetup.js        roles and channels when the bot joins a server
   rollPanel.js          roll buttons under /sheet view
+  combatButtons.js      fight and Dramatic Task buttons (next turn, deal, recover, soak, NPC actions)
   conditions.js         Distracted, Vulnerable, Stunned… and when they wear off
   turns.js              /gm init next
   dramatic.js           Dramatic Tasks

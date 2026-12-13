@@ -1,7 +1,10 @@
 // /task: run a Dramatic Task (defuse the bomb, seal the portal, outrun the flood).
-import { SlashCommandBuilder } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, SlashCommandBuilder } from 'discord.js';
+
+const TASK_PREFIX = 'cb:'; // handled in combatButtons.js
 import { newTask, taskSummary, applyTaskRoll, nextTaskRound, tokenBar, DEFAULT_NEED, DEFAULT_ROUNDS } from '../dramatic.js';
 import { rollTraitFor } from '../actions.js';
+import { markActed } from '../turns.js';
 import { ephemeral, esc, formatTrait, requireGm, resolveCharacter } from '../util.js';
 
 export const data = new SlashCommandBuilder()
@@ -30,6 +33,52 @@ function hasClub(db, guildId, charId) {
   return Boolean(card && !card.joker && card.label.endsWith('♣'));
 }
 
+function countFinish(db, guildId, wasActive, t) {
+  if (wasActive && t.status !== 'active') db.bumpStat(guildId, t.status === 'won' ? 'tasks_won' : 'tasks_lost');
+}
+
+/** Buttons under a task message: roll for it (anyone), and Next round (GM, only when no fight is dealing rounds). */
+export function taskComponents(task, withNext) {
+  if (!task || task.status !== 'active') return [];
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`${TASK_PREFIX}tr`).setLabel('Roll for the task').setEmoji('🎲').setStyle(ButtonStyle.Primary),
+  );
+  if (withNext) row.addComponents(new ButtonBuilder().setCustomId(`${TASK_PREFIX}tn:${task.round}`).setLabel('Next round (GM)').setEmoji('⏭️').setStyle(ButtonStyle.Secondary));
+  return [row];
+}
+
+/** A hero rolls toward the task. Returns {error} or {payload}. Shared by /task roll and the task buttons. */
+export function taskRoll(db, guildId, char, trait, modifier = 0) {
+  const task = db.getTask(guildId);
+  if (!task) return { error: 'No Dramatic Task running.' };
+  if (task.status !== 'active') return { error: `The task is already over.\n${taskSummary(task)}` };
+  const complication = hasClub(db, guildId, char.id);
+  const extras = [];
+  if (task.modifier) extras.push(['task difficulty', task.modifier]);
+  if (complication) extras.push(['♣ complication', -2]);
+  const res = rollTraitFor(char, trait, { modifier, extras });
+  const already = task.rolls.some((r) => r.round === task.round && r.who === char.name);
+  const line = applyTaskRoll(task, char.name, res.label, res.r, { complication });
+  db.saveTask(guildId, task);
+  countFinish(db, guildId, true, task);
+  markActed(db, guildId, `pc:${char.id}`);
+  const parts = [formatTrait({ who: char.name, label: `${res.label} for "${task.name}"`, r: res.r, note: res.note })];
+  if (complication) parts.push('♣ Your Action Card is a Club: **complication!**');
+  parts.push(line, taskSummary(task));
+  if (already) parts.push('-# You already rolled this round. Extra actions take the usual multi-action penalty: add it with `/task roll modifier:`.');
+  return { payload: { content: parts.join('\n').slice(0, 2000), components: taskComponents(task, !db.getEncounter(guildId)) } };
+}
+
+/** Move a task on a round (when no fight is dealing rounds). */
+export function taskNextRound(db, guildId) {
+  const task = db.getTask(guildId);
+  const wasActive = task.status === 'active';
+  nextTaskRound(task);
+  db.saveTask(guildId, task);
+  countFinish(db, guildId, wasActive, task);
+  return { content: taskSummary(task), components: taskComponents(task, !db.getEncounter(guildId)) };
+}
+
 export async function execute(interaction, { db }) {
   const o = interaction.options;
   const sub = o.getSubcommand();
@@ -48,24 +97,11 @@ export async function execute(interaction, { db }) {
   }
 
   if (sub === 'roll') {
-    if (!task) return interaction.reply(ephemeral('No Dramatic Task running.'));
-    if (task.status !== 'active') return interaction.reply(ephemeral(`The task is already over.\n${taskSummary(task)}`));
     const { char, error } = resolveCharacter(interaction, db, 'write');
     if (error) return interaction.reply(ephemeral(error));
-    const complication = hasClub(db, guildId, char.id);
-    const extras = [];
-    if (task.modifier) extras.push(['task difficulty', task.modifier]);
-    if (complication) extras.push(['♣ complication', -2]);
-    const res = rollTraitFor(char, o.getString('trait', true), { modifier: o.getInteger('modifier') ?? 0, extras });
-    const already = task.rolls.some((r) => r.round === task.round && r.who === char.name);
-    const line = applyTaskRoll(task, char.name, res.label, res.r, { complication });
-    db.saveTask(guildId, task);
-    counted(task);
-    const parts = [formatTrait({ who: char.name, label: `${res.label} for "${task.name}"`, r: res.r, note: res.note })];
-    if (complication) parts.push('♣ Your Action Card is a Club: **complication!**');
-    parts.push(line, taskSummary(task));
-    if (already) parts.push('-# You already rolled this round. Extra actions take the usual multi-action penalty: add it with `modifier`.');
-    return interaction.reply({ content: parts.join('\n').slice(0, 2000), allowedMentions: { parse: [] } });
+    const r = taskRoll(db, guildId, char, o.getString('trait', true), o.getInteger('modifier') ?? 0);
+    if (r.error) return interaction.reply(ephemeral(r.error));
+    return interaction.reply({ ...r.payload, allowedMentions: { parse: [] } });
   }
 
   if (!(await requireGm(interaction, db))) return;
@@ -82,10 +118,11 @@ export async function execute(interaction, { db }) {
     });
     db.saveTask(guildId, t);
     const how = enc
-      ? 'Each `/gm init deal` moves the task to its next round. Heroes with a ♣ Club card hit a complication (−2).'
-      : 'Move to the next round with `/gm task next` (or run `/gm init start` and `/gm init deal` to use Action Cards: Clubs cause complications).';
+      ? 'Each deal of the Action Cards moves the task to its next round. Heroes with a ♣ Club card hit a complication (−2).'
+      : 'Press **Next round** when everyone has had a go (or run a fight with `/gm init start` to use Action Cards: Clubs cause complications).';
     return interaction.reply({
-      content: `${taskSummary(t)}\nHeroes roll with \`/task roll\`. Each success is a token, each raise another. A Critical Failure ruins it.\n-# ${how}`,
+      content: `${taskSummary(t)}\nHeroes press **Roll for the task** (or type \`/task roll\`). Each success is a token, each raise another. A Critical Failure ruins it.\n-# ${how}`,
+      components: taskComponents(t, !enc),
       allowedMentions: { parse: [] },
     });
   }
@@ -93,10 +130,7 @@ export async function execute(interaction, { db }) {
   if (!task) return interaction.reply(ephemeral('No Dramatic Task running. Start one with `/gm task start`.'));
 
   if (sub === 'next') {
-    nextTaskRound(task);
-    db.saveTask(guildId, task);
-    counted(task);
-    return interaction.reply({ content: taskSummary(task), allowedMentions: { parse: [] } });
+    return interaction.reply({ ...taskNextRound(db, guildId), allowedMentions: { parse: [] } });
   }
 
   if (sub === 'tokens') {

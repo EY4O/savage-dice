@@ -50,6 +50,24 @@ export async function endRound(ctx, state) {
   return lines;
 }
 
+/**
+ * Note that a hero did something on their own turn (attacked, rolled, recovered), so
+ * Next turn doesn't need to ask "are you sure?". Does nothing if it isn't their turn.
+ */
+export function markActed(db, guildId, key) {
+  const state = db.getEncounter(guildId);
+  if (!state || state.turn == null || state.turn < 0) return;
+  const now = state.order?.[state.turn];
+  if (!now || now.key !== key) return;
+  state.acted = { ...(state.acted ?? {}), [key]: state.tick };
+  db.saveEncounter(guildId, state);
+}
+
+/** Has the combatant whose turn it is done anything yet? (NPCs and groups: always yes, the GM runs them.) */
+export function hasActed(state, key) {
+  return !key?.startsWith('pc:') || state.acted?.[key] === state.tick;
+}
+
 /** Move to the next combatant. Returns the text to post. */
 export async function nextTurn(ctx, state) {
   ensureTurnState(state);
@@ -61,7 +79,7 @@ export async function nextTurn(ctx, state) {
   state.turn += 1;
   if (state.turn >= state.order.length) {
     state.turn = state.order.length;
-    out.unshift('🔚 **End of the round.** Deal the next one with `/gm init deal`.');
+    out.unshift('🔚 **End of the round.** GM: deal the next one with the button below (or `/gm init deal`).');
     return out.join('\n');
   }
   state.tick += 1;

@@ -1,0 +1,36 @@
+# Playtest notes
+
+What we found while trying the bot in Discord, and what was done about it. Newest first.
+
+## 2026-12-13: first live playtest (GM tutorial, new test server)
+
+**Worked as expected**
+- Inviting the bot set up a fresh server by itself: 8 steps, no problems (roles, Savage Worlds channels, DM Screen).
+- `/gm tutorial start` opened the welcome step in `#dm-screen`.
+- `/dm roll` stayed hidden from players.
+- `/npc generate kind:Bandit count:3` made Bandit 1–3, each with stats, gear, a name, a quirk and a want.
+- `/npc import` read the Practice Ogre stat block; `/npc copy` made Practice Bandit 2.
+- `/gm init start`, `add` and `deal` dealt cards in the right order (Ace of hearts first).
+
+**Gaps found, and fixes** (fixed in the code, live after the next restart)
+- Step 2 didn't mention `/npc generate`. **Fixed:** added, with a "Practice" name so it's tidied up.
+- Step 3 didn't explain the `label` and `edges` options of `/gm init add`. **Fixed.**
+- Step 3 told you to add the Practice Hero by hand, but `party:True` (the default) already adds it, so it could end up in the fight twice. **Fixed:** the step now uses the default and says the hero joins automatically.
+- Step 3 didn't say what the GM actually *does* when an NPC's card comes up. **Fixed:** new "Whose turn is it?" section (a hero's turn: ask, they roll, you describe; an NPC's turn: decide, say it, roll, `/gm init next`), plus a tip for new GMs on playing NPCs in character.
+- Typing `/gm init next` after every turn is slow, and new GMs have to remember it. **Fixed with buttons** (both tutorials, `/help` and the README now mention them):
+  - **Encounter started**: a menu to add several NPCs at once, and **Deal the first round**.
+  - Every turn: **Next turn** (the GM, or the player whose turn it is).
+  - End of a round: **Deal next round** and **End the fight** (GM).
+  - Shaken or Stunned at the start of a turn: **Recover** (one roll per turn) and **Spend a Benny to recover**.
+  - A hero takes Wounds: **Soak with a Benny** (that hero's player or the GM).
+  - An NPC's turn: **(NPC)'s actions** opens a private panel for the GM: attack a hero (the hit is applied to their sheet), roll a skill, or Next turn.
+  - `/attack` on your own turn comes with a Next turn button.
+  - A hero's turn: **(hero)'s actions** opens a private panel for that player: attack a foe with a weapon (the foe's numbers stay hidden), roll a skill, or Next turn. Asked for during the second run-through, to match the GM's NPC panel.
+  - **"Are you sure?"** In the second run-through, Next turn was pressed by mistake on the hero's turn and the turn was lost. Now, if a hero hasn't attacked, rolled or recovered yet, Next turn privately asks "End it anyway?" (Yes, end the turn / No, go back). NPC turns don't ask.
+  - Dramatic Tasks: **Roll for the task** (opens your own skill menu) and **Next round** (GM, when no fight is running).
+  - Old buttons can't skip a turn: each one knows which round and turn it was made for.
+
+**Still to look at**
+- `/npc generate` NPCs without "Practice" in the name aren't tidied up by the tutorial (by design, but worth a note in the step).
+- ~~Could `/gm init add` take several NPCs at once?~~ Done: the menu under "Encounter started" takes several.
+- The rest of the GM tutorial (steps 4–9) is still to be played through, now with the buttons.

@@ -5,6 +5,7 @@ import { syncCharacter } from '../sheetsChannel.js';
 import { endRound, ensureTurnState, nextTurn } from '../turns.js';
 import { CONDITIONS } from '../conditions.js';
 import { advanceTaskRound } from '../dramatic.js';
+import { setupComponents, turnComponents } from '../combatButtons.js';
 
 export const data = new SlashCommandBuilder()
   .setName('init')
@@ -22,7 +23,7 @@ export const data = new SlashCommandBuilder()
   .addSubcommand((s) => s.setName('show').setDescription('Show this round\'s order'))
   .addSubcommand((s) => s.setName('end').setDescription('GM: end the encounter'));
 
-function orderText(state) {
+export function orderText(state) {
   if (!state.order.length) return `**Encounter**: ${state.combatants.length} combatant(s). Deal with \`/gm init deal\`.`;
   const lines = state.order.map((o, i) => {
     const joker = o.card.joker ? ' ← **Joker!** Act any time, +2 to Trait and damage rolls' : '';
@@ -67,7 +68,7 @@ export async function execute(interaction, ctx) {
       state.combatants = db.party(guildId).map((c) => ({ key: `pc:${c.id}`, name: c.name }));
     }
     db.saveEncounter(guildId, state);
-    return interaction.reply(`⚔️ **Encounter started!** ${state.combatants.map((c) => `**${esc(c.name)}**`).join(', ') || 'Nobody yet'}. Add foes with \`/gm init add\`, then \`/gm init deal\`.`);
+    return interaction.reply({ ...setupPayload(db, guildId, state), allowedMentions: { parse: [] } });
   }
 
   const state = db.getEncounter(guildId);
@@ -102,31 +103,40 @@ export async function execute(interaction, ctx) {
   }
 
   if (sub === 'end') {
-    db.endEncounter(guildId);
-    // Fight's over: short-lived conditions (Distracted, Vulnerable) from it go too.
-    for (const c of db.listCharacters(guildId)) {
-      const kept = c.conditions.filter((x) => !(CONDITIONS[x.key]?.timed && x.round != null));
-      if (kept.length !== c.conditions.length) await syncCharacter(client, db, db.updateCharacter(c.id, { conditions: kept }));
-    }
-    for (const n of db.listNpcs(guildId)) {
-      const kept = n.conditions.filter((x) => !(CONDITIONS[x.key]?.timed && x.round != null));
-      if (kept.length !== n.conditions.length) db.updateNpc(n.id, { conditions: kept });
-    }
-    return interaction.reply('🏁 **Encounter over.** Distracted and Vulnerable from the fight are cleared.');
+    return interaction.reply(await endFight(ctx, guildId));
   }
-
-  ensureTurnState(state);
 
   if (sub === 'next') {
-    if (!state.order.length) return interaction.reply(ephemeral('Deal a round first with `/gm init deal`.'));
-    const text = await nextTurn(ctx, state);
-    db.saveEncounter(guildId, state);
-    return interaction.reply({ content: text.slice(0, 2000), allowedMentions: { parse: [] } });
+    const r = await advanceTurn(ctx, guildId);
+    if (r.error) return interaction.reply(ephemeral(r.error));
+    return interaction.reply({ ...r.payload, allowedMentions: { parse: [] } });
   }
 
-  // deal: the round that's ending is over for everyone, then deal the next.
+  const r = await dealNextRound(ctx, guildId);
+  if (r.error) return interaction.reply(ephemeral(r.error));
+  return interaction.reply({ ...r.payload, allowedMentions: { parse: [] } });
+}
+
+// ---- shared by the slash commands and the fight buttons (combatButtons.js) ----
+
+/** The "fight started" message: who's in, a menu to add NPCs, and a Deal button. */
+export function setupPayload(db, guildId, state) {
+  const names = state.combatants.map((c) => `**${esc(c.name)}**`).join(', ') || 'Nobody yet';
+  return {
+    content: `⚔️ **Encounter started!** In the fight: ${names}.\n-# Add foes with the menu below (or \`/gm init add\`), then deal the first round.`,
+    components: setupComponents(db, guildId, state),
+  };
+}
+
+/** Deal the next round. Returns {error} or {payload} (the order, with buttons). */
+export async function dealNextRound(ctx, guildId) {
+  const { db, client } = ctx;
+  const state = db.getEncounter(guildId);
+  if (!state) return { error: 'No encounter running. Start one with `/gm init start`.' };
+  ensureTurnState(state);
+  // The round that's ending is over for everyone, then deal the next.
   state.combatants = state.combatants.map((c) => refreshTraits(db, c)).filter(Boolean);
-  if (!state.combatants.length) return interaction.reply(ephemeral('Nobody in the fight. Use `/gm init add`.'));
+  if (!state.combatants.length) return { error: 'Nobody in the fight. Use `/gm init add`.' };
   const expired = state.round ? await endRound(ctx, state) : [];
   const order = dealRound(state);
   db.saveEncounter(guildId, state);
@@ -151,5 +161,32 @@ export async function execute(interaction, ctx) {
     }
     msg += `\n🪙 Joker! Every player character gets a Benny${pcs.length ? ` (${pcs.map((c) => esc(c.name)).join(', ')})` : ''}.`;
   }
-  return interaction.reply({ content: msg.slice(0, 2000), allowedMentions: { parse: [] } });
+  return { payload: { content: msg.slice(0, 2000), components: turnComponents(db, state) } };
+}
+
+/** Next person's turn. Returns {error} or {payload} (whose turn, with buttons). */
+export async function advanceTurn(ctx, guildId) {
+  const { db } = ctx;
+  const state = db.getEncounter(guildId);
+  if (!state) return { error: 'No encounter running. Start one with `/gm init start`.' };
+  ensureTurnState(state);
+  if (!state.order.length) return { error: 'Deal a round first with `/gm init deal`.' };
+  const text = await nextTurn(ctx, state);
+  db.saveEncounter(guildId, state);
+  return { payload: { content: text.slice(0, 2000), components: turnComponents(db, state) }, state };
+}
+
+/** End the fight; short-lived conditions (Distracted, Vulnerable) from it go too. */
+export async function endFight(ctx, guildId) {
+  const { db, client } = ctx;
+  db.endEncounter(guildId);
+  for (const c of db.listCharacters(guildId)) {
+    const kept = c.conditions.filter((x) => !(CONDITIONS[x.key]?.timed && x.round != null));
+    if (kept.length !== c.conditions.length) await syncCharacter(client, db, db.updateCharacter(c.id, { conditions: kept }));
+  }
+  for (const n of db.listNpcs(guildId)) {
+    const kept = n.conditions.filter((x) => !(CONDITIONS[x.key]?.timed && x.round != null));
+    if (kept.length !== n.conditions.length) db.updateNpc(n.id, { conditions: kept });
+  }
+  return '🏁 **Encounter over.** Distracted and Vulnerable from the fight are cleared.';
 }
