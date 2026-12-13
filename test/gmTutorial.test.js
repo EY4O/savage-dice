@@ -88,7 +88,7 @@ test('a GM walks through every step, trying the commands, and it all gets tidied
   // Elsewhere, it's private.
   r = await run(db, { sub: 'gm', channelId: 'table' });
   assert.ok(r[0].flags, 'outside #dm-screen only the GM sees it');
-  assert.match(r[0].content, /step 1/);
+  assert.match(r[0].content, /on the welcome/);
 
   const next = async (n) => (await click(db, `tut:gmn:${n}`))[0];
   let page = await next(0);

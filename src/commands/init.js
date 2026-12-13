@@ -5,7 +5,7 @@ import { syncCharacter } from '../sheetsChannel.js';
 import { endRound, ensureTurnState, nextTurn } from '../turns.js';
 import { CONDITIONS } from '../conditions.js';
 import { advanceTaskRound } from '../dramatic.js';
-import { setupComponents, turnComponents } from '../combatButtons.js';
+import { nudgeTutorial, roundOver, setupComponents, turnComponents } from '../combatButtons.js';
 
 export const data = new SlashCommandBuilder()
   .setName('init')
@@ -103,13 +103,16 @@ export async function execute(interaction, ctx) {
   }
 
   if (sub === 'end') {
-    return interaction.reply(await endFight(ctx, guildId));
+    await interaction.reply(await endFight(ctx, guildId));
+    return nudgeTutorial(interaction, db);
   }
 
   if (sub === 'next') {
     const r = await advanceTurn(ctx, guildId);
     if (r.error) return interaction.reply(ephemeral(r.error));
-    return interaction.reply({ ...r.payload, allowedMentions: { parse: [] } });
+    await interaction.reply({ ...r.payload, allowedMentions: { parse: [] } });
+    if (roundOver(db.getEncounter(guildId))) await nudgeTutorial(interaction, db);
+    return;
   }
 
   const r = await dealNextRound(ctx, guildId);

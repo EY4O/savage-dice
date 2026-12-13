@@ -17,6 +17,7 @@ import { npcAttack } from './commands/npc.js';
 import { taskNextRound, taskRoll } from './commands/task.js';
 import { traitOptions } from './rollPanel.js';
 import { attackResult } from './commands/attack.js';
+import { nudgeTutorial } from './gmTutorial.js';
 
 export const PREFIX = 'cb:';
 const has = (e, key) => (e.conditions ?? []).some((c) => c.key === key);
@@ -135,6 +136,11 @@ export function heroPanel(db, guildId, char) {
   const hint = char.weapons.length ? 'Pick a weapon and who to hit, or roll a skill (Notice, Athletics, Intimidation…).' : 'No weapons on your sheet (add them with `/sheet weapon-add`). Roll a skill, or move on.';
   return { content: `🗡️ **${esc(char.name)}'s turn.** What do you do? Tell the table, then:\n-# ${hint} Results are posted for everyone.`, components: rows.slice(0, 5) };
 }
+
+/** Everyone in the round has had their turn. */
+export const roundOver = (state) => Boolean(state?.order?.length && state.turn >= state.order.length);
+
+export { nudgeTutorial };
 
 // ---------- who may click ----------
 
@@ -274,14 +280,17 @@ export async function handleComponent(interaction, ctx) {
     if (!char || (char.user_id !== interaction.user.id && !isGm(interaction, db))) return interaction.reply(ephemeral('That\'s not your hero.'));
     const r = taskRoll(db, guildId, char, interaction.values[0]);
     if (r.error) return interaction.reply(ephemeral(r.error));
-    return swapAndPost(interaction, [], r.payload);
+    await swapAndPost(interaction, [], r.payload);
+    if (db.getTask(guildId)?.status !== 'active') await nudgeTutorial(interaction, db); // won or lost
+    return;
   }
 
   if (kind === 'tn') {
     if (!isGm(interaction, db)) return interaction.reply(ephemeral('Only the GM moves the task on.'));
     const task = db.getTask(guildId);
     if (task?.status !== 'active' || task.round !== Number(rest[0])) return interaction.reply(ephemeral('That round has already moved on (or the task is over).'));
-    return swapAndPost(interaction, withoutRow(interaction.message, `${PREFIX}tn`), taskNextRound(db, guildId));
+    await swapAndPost(interaction, withoutRow(interaction.message, `${PREFIX}tn`), taskNextRound(db, guildId));
+    return nudgeTutorial(interaction, db);
   }
 
   // Everything below belongs to the fight that's running now.
@@ -292,7 +301,10 @@ export async function handleComponent(interaction, ctx) {
   if (kind === 'deal' || kind === 'end') {
     if (!isGm(interaction, db)) return interaction.reply(ephemeral('Only the GM can do that.'));
     if (round !== (state.round ?? 0)) return interaction.reply(ephemeral('That round is already dealt. Use the newest message.'));
-    if (kind === 'end') return swapAndPost(interaction, [], { content: await endFight(ctx, guildId) });
+    if (kind === 'end') {
+      await swapAndPost(interaction, [], { content: await endFight(ctx, guildId) });
+      return nudgeTutorial(interaction, db);
+    }
     const r = await dealNextRound(ctx, guildId);
     if (r.error) return interaction.reply(ephemeral(r.error));
     return swapAndPost(interaction, [], r.payload);
@@ -320,10 +332,12 @@ export async function handleComponent(interaction, ctx) {
     if (confirmed) {
       // Pressed on the private "are you sure?" message: close it, then post the next turn for everyone.
       await interaction.update({ content: `⏭️ Ended **${esc(actor.name)}**'s turn.`, components: [] });
-      return interaction.followUp({ ...r.payload, allowedMentions: { parse: [] } });
+      await interaction.followUp({ ...r.payload, allowedMentions: { parse: [] } });
+    } else {
+      await swapAndPost(interaction, [], r.payload);
     }
-    if (r.error) return interaction.reply(ephemeral(r.error));
-    return swapAndPost(interaction, [], r.payload);
+    if (roundOver(db.getEncounter(guildId))) await nudgeTutorial(interaction, db);
+    return;
   }
 
   if (kind === 'rs' || kind === 'rb' || kind === 'rv') {

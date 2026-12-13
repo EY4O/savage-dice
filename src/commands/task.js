@@ -5,6 +5,7 @@ const TASK_PREFIX = 'cb:'; // handled in combatButtons.js
 import { newTask, taskSummary, applyTaskRoll, nextTaskRound, tokenBar, DEFAULT_NEED, DEFAULT_ROUNDS } from '../dramatic.js';
 import { rollTraitFor } from '../actions.js';
 import { markActed } from '../turns.js';
+import { nudgeTutorial } from '../gmTutorial.js';
 import { ephemeral, esc, formatTrait, requireGm, resolveCharacter } from '../util.js';
 
 export const data = new SlashCommandBuilder()
@@ -101,7 +102,9 @@ export async function execute(interaction, { db }) {
     if (error) return interaction.reply(ephemeral(error));
     const r = taskRoll(db, guildId, char, o.getString('trait', true), o.getInteger('modifier') ?? 0);
     if (r.error) return interaction.reply(ephemeral(r.error));
-    return interaction.reply({ ...r.payload, allowedMentions: { parse: [] } });
+    await interaction.reply({ ...r.payload, allowedMentions: { parse: [] } });
+    if (db.getTask(guildId)?.status !== 'active') await nudgeTutorial(interaction, db); // won or lost
+    return;
   }
 
   if (!(await requireGm(interaction, db))) return;
@@ -130,7 +133,8 @@ export async function execute(interaction, { db }) {
   if (!task) return interaction.reply(ephemeral('No Dramatic Task running. Start one with `/gm task start`.'));
 
   if (sub === 'next') {
-    return interaction.reply({ ...taskNextRound(db, guildId), allowedMentions: { parse: [] } });
+    await interaction.reply({ ...taskNextRound(db, guildId), allowedMentions: { parse: [] } });
+    return nudgeTutorial(interaction, db);
   }
 
   if (sub === 'tokens') {
@@ -143,5 +147,6 @@ export async function execute(interaction, { db }) {
 
   // end
   db.endTask(guildId);
-  return interaction.reply({ content: `🏁 Stopped tracking **${esc(task.name)}** (${tokenBar(task)}).`, allowedMentions: { parse: [] } });
+  await interaction.reply({ content: `🏁 Stopped tracking **${esc(task.name)}** (${tokenBar(task)}).`, allowedMentions: { parse: [] } });
+  return nudgeTutorial(interaction, db);
 }

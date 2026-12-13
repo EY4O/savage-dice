@@ -6,6 +6,7 @@ import * as taskCmd from '../src/commands/task.js';
 import * as statusCmd from '../src/commands/status.js';
 import { handleComponent, nextIfTurn, turnComponents } from '../src/combatButtons.js';
 import { addCondition } from '../src/conditions.js';
+import { gmKey, handleGmButton, startGmTutorial, tutorialNudge } from '../src/gmTutorial.js';
 
 const HERO = {
   name: 'Red', agility: 'd8', smarts: 'd6', spirit: 'd6', strength: 'd8', vigor: 'd8', bennies: 3,
@@ -229,6 +230,77 @@ test('taking Wounds offers Soak with a Benny to that hero\'s player', async () =
   assert.deepEqual(soaked[0].components, [], 'the soak button is used up');
   assert.match(soaked[1].content, /Soak \(Vigor\), spent a Benny/);
   assert.equal(db.getById(hero.id).bennies, wounded.bennies - 1);
+});
+
+test('GM tutorial: the end of a round or fight shows the GM a "next tutorial step" prompt right there', async () => {
+  const db = openDb(':memory:');
+  const gm = { user: 'gm1', gm: true };
+  await startGmTutorial(fake(gm), { db, client: {} }, 'new');
+  const tut = db.getTutorial(gmKey('g1'));
+  tut.step = 3; // "Step 3: Start a fight" (the welcome is step 0)
+  db.saveTutorial(gmKey('g1'), tut);
+
+  await exec(initCmd, db, { sub: 'start', ...gm });
+  await click(db, 'cb:deal:0', gm);
+  await click(db, 'cb:next:1:-1', gm);
+  // Only the Practice Hero is in: ending their turn ends the round.
+  const end = await click(db, 'cb:next:1:0:ok', gm);
+  assert.match(end[1].content, /End of the round/);
+  const nudge = end[2];
+  assert.ok(nudge.flags, 'only the GM sees it');
+  assert.match(nudge.content, /Step 3: Start a fight/);
+  assert.deepEqual(ids(nudge.components), ['tut:gmn:3', 'tut:gms:3']);
+
+  // Players ending a round don't get it; neither does anyone when no tutorial is running.
+  assert.equal(tutorialNudge(db, 'g1', 'p1'), null);
+
+  // "Show again" repeats the step; "Next" moves on, right here.
+  const again = fake({ ...gm, customId: 'tut:gms:3' });
+  await handleGmButton(again, { db, client: {} });
+  const shown = again.replies[0].embeds[0].toJSON();
+  assert.match(shown.title, /Step 3/);
+  assert.match(shown.footer.text, /^Step 3 of 9/, 'the footer matches the title');
+  assert.equal(db.getTutorial(gmKey('g1')).step, 3);
+  const next = fake({ ...gm, customId: 'tut:gmn:3' });
+  await handleGmButton(next, { db, client: {} });
+  assert.match(next.replies[0].embeds[0].toJSON().title, /Step 4/);
+
+  // Ending the fight shows it too.
+  const over = await click(db, 'cb:end:1', gm);
+  assert.match(over[1].content, /Encounter over/);
+  assert.match(over[2].content, /Step 4:/);
+});
+
+test('GM tutorial: a task round, a finished task, or ending the task shows the prompt too', async () => {
+  const db = openDb(':memory:');
+  const gm = { user: 'gm1', gm: true };
+  await startGmTutorial(fake(gm), { db, client: {} }, 'new');
+  const tut = db.getTutorial(gmKey('g1'));
+  tut.step = 6; // "Step 6: Dramatic Tasks"
+  db.saveTutorial(gmKey('g1'), tut);
+  const heroId = tut.heroId;
+
+  await exec(taskCmd, db, { sub: 'start', options: { name: 'Practice vault', tokens: 3, rounds: 3 }, ...gm });
+  const round = await click(db, 'cb:tn:1', gm);
+  assert.match(round[1].content, /Practice vault/);
+  assert.match(round[2].content, /Step 6: Dramatic Tasks/);
+  assert.deepEqual(ids(round[2].components), ['tut:gmn:6', 'tut:gms:6']);
+
+  // A roll that doesn't finish the task: no prompt. One that does: the prompt.
+  const t = db.getTask('g1');
+  t.tokens = 0;
+  db.saveTask('g1', t);
+  let rolled;
+  for (let i = 0; i < 40 && db.getTask('g1').status === 'active'; i += 1) {
+    rolled = await click(db, `cb:tp:${heroId}`, { ...gm, values: ['Agility'] });
+    if (db.getTask('g1').status === 'active') assert.equal(rolled.length, 2, 'no prompt mid-task');
+  }
+  assert.notEqual(db.getTask('g1').status, 'active');
+  assert.match(rolled[2].content, /Step 6/);
+
+  const [ended, prompt] = await exec(taskCmd, db, { sub: 'end', ...gm });
+  assert.match(ended.content, /Stopped tracking/);
+  assert.match(prompt.content, /Step 6/);
 });
 
 test('Dramatic Tasks: Roll for the task opens your own trait menu; the GM moves the round on', async () => {

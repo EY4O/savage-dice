@@ -27,6 +27,8 @@ What we found while trying the bot in Discord, and what was done about it. Newes
   - `/attack` on your own turn comes with a Next turn button.
   - A hero's turn: **(hero)'s actions** opens a private panel for that player: attack a foe with a weapon (the foe's numbers stay hidden), roll a skill, or Next turn. Asked for during the second run-through, to match the GM's NPC panel.
   - **"Are you sure?"** In the second run-through, Next turn was pressed by mistake on the hero's turn and the turn was lost. Now, if a hero hasn't attacked, rolled or recovered yet, Next turn privately asks "End it anyway?" (Yes, end the turn / No, go back). NPC turns don't ask.
+- After many fight turns, the GM had to scroll a long way up to find the tutorial step and press Next. **Fixed:** during the GM tutorial, the end of each round and the end of the fight show the GM a small prompt right there: **Next tutorial step** / **Show this step again** (only the GM sees it, outside #dm-screen). The same prompt now shows after each Dramatic Task round, when the task is won or lost, and when it's ended (found on step 6).
+- The step footer said "Step 4 of 10" under the title "Step 3: Start a fight" (the welcome counted as step 1). **Fixed:** the footer now says "Welcome", then "Step 3 of 9", matching the titles.
   - Dramatic Tasks: **Roll for the task** (opens your own skill menu) and **Next round** (GM, when no fight is running).
   - Old buttons can't skip a turn: each one knows which round and turn it was made for.
 
