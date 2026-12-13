@@ -174,6 +174,8 @@ const MIGRATIONS = [
   ['guild_settings', 'schedule_channel_id', 'TEXT'], // read-only #next-game channel
   ['guild_settings', 'schedule_message_id', 'TEXT'], // the live "next game" card in it
   ['guild_settings', 'builder_message_id', 'TEXT'],  // the "Make my hero" card in #how-to-play
+  ['guild_settings', 'table_voice_id', 'TEXT'],      // 🎲 Table Voice
+  ['guild_settings', 'private_voice_id', 'TEXT'],    // 🔒 GM Private
   ['characters', 'background', 'TEXT'],              // backstory, shown in the hero's room
   ['characters', 'room_channel_id', 'TEXT'],         // the hero's private room
   ['characters', 'room_message_id', 'TEXT'],         // the pinned, live sheet in it
@@ -189,7 +191,7 @@ const SETTING_KEYS = [
   'sheets_channel_id', 'dm_screen_channel_id', 'category_id', 'gm_role_id', 'gm_bennies',
   'table_category_id', 'table_channel_id', 'howto_channel_id', 'player_role_id', 'plain_text', 'timezone',
   'rooms_category_id', 'rooms_enabled', 'schedule_channel_id', 'schedule_message_id',
-  'builder_message_id',
+  'builder_message_id', 'table_voice_id', 'private_voice_id',
 ];
 
 function hydrate(table, row) {

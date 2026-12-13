@@ -1,12 +1,13 @@
 // The read-only #next-game channel: one card, kept up to date by the bot, that always shows the next
-// game night. Made the first time a game is scheduled, at the top of the "Savage Worlds" category.
+// game night. Made the first time a game is scheduled, at the very top of the server (no category).
 // Everyone who can see the table can read it; only the bot posts there.
 import { ChannelType, OverwriteType, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
 import { fetchChannel } from './sheetsChannel.js';
 import { esc } from './util.js';
 import { DAY, humanMinutes } from './schedule.js';
 
-export const SCHEDULE_CHANNEL_NAME = 'next-game';
+export const SCHEDULE_CHANNEL_NAME = '📅-next-game';
+const OLD_NAMES = ['next-game']; // renamed to the new name on start
 const NO_POSTING = [
   PermissionFlagsBits.SendMessages, PermissionFlagsBits.SendMessagesInThreads,
   PermissionFlagsBits.CreatePublicThreads, PermissionFlagsBits.CreatePrivateThreads,
@@ -74,17 +75,16 @@ async function makeScheduleChannel(client, db, guildId) {
   const settings = db.getSettings(guildId);
   const category = await fetchChannel(client, settings.table_category_id);
   const me = guild.members.me ?? (await guild.members.fetchMe());
+  // Outside any category, so it sits at the very top of the channel list. It copies the Savage Worlds
+  // category's access, so the same people can see it.
   const channel = await guild.channels.create({
     name: SCHEDULE_CHANNEL_NAME,
     type: ChannelType.GuildText,
-    parent: category?.id,
     topic: 'When the next game is. Kept up to date by the bot; times show in your own time zone.',
     permissionOverwrites: readOnlyOverwrites(guild, category, me.id),
     reason: 'Savage Dice: a read-only channel for the game schedule',
   });
-  // Near the top: just under #how-to-play if there is one, else first.
-  const howto = await fetchChannel(client, settings.howto_channel_id).catch(() => null);
-  await channel.setPosition(howto?.parentId === channel.parentId ? howto.position + 1 : 0).catch(() => {});
+  await channel.setPosition(0).catch(() => {});
   db.setSetting(guildId, 'schedule_channel_id', channel.id);
   db.setSetting(guildId, 'schedule_message_id', null);
   return channel;
@@ -102,6 +102,13 @@ export async function refreshScheduleCard(client, db, guildId, { create = false 
       if (!create) return { channel: null, made };
       channel = await makeScheduleChannel(client, db, guildId);
       made = true;
+    } else if (create && channel.parentId && channel.parentId === db.getSettings(guildId).table_category_id) {
+      // Made inside the Savage Worlds category by an older version: move it to the top of the server.
+      await channel.setParent(null, { lockPermissions: false, reason: 'Savage Dice: #next-game goes at the top' });
+      await channel.setPosition(0).catch(() => {});
+    }
+    if (create && OLD_NAMES.includes(channel.name)) {
+      await channel.setName(SCHEDULE_CHANNEL_NAME, 'Savage Dice: a 📅 to tell it apart').catch(() => {});
     }
     const payload = { content: scheduleCard(db.getSchedule(guildId)), allowedMentions: { parse: [] } };
     const msgId = db.getSettings(guildId).schedule_message_id;

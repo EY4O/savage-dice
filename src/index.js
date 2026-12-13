@@ -9,6 +9,7 @@ import { makePlain, wantsPlain } from './plainText.js';
 import { startScheduler } from './schedule.js';
 import { refreshScheduleCard } from './scheduleChannel.js';
 import { ensureBuilderCard } from './heroBuilder.js';
+import { ensureVoiceChannelsQuietly } from './voice.js';
 import { startBackups } from './backup.js';
 
 if (!process.env.DISCORD_TOKEN) {
@@ -26,12 +27,15 @@ const ctx = { db, client, dbPath };
 client.once(Events.ClientReady, (c) => {
   console.log(`Logged in as ${c.user.tag}, serving ${c.guilds.cache.size} server(s).`);
   // View/Send/Embed/History/Manage Messages, plus Manage Channels and Manage Roles for the server setup.
-  console.log(`Invite me to a server: https://discord.com/oauth2/authorize?client_id=${c.application.id}&scope=bot+applications.commands&permissions=268528656`);
+  console.log(`Invite me to a server: https://discord.com/oauth2/authorize?client_id=${c.application.id}&scope=bot+applications.commands&permissions=271674384`);
   startScheduler(client, db);
   // Bring each #next-game card up to date (and make the channel where a game is already scheduled).
   for (const s of db.allSchedules()) refreshScheduleCard(client, db, s.guild_id, { create: true });
   // Put the "Make my hero" buttons in each #how-to-play (servers set up before they existed get them now).
-  for (const g of c.guilds.cache.values()) ensureBuilderCard(client, db, g.id);
+  for (const g of c.guilds.cache.values()) {
+    ensureBuilderCard(client, db, g.id);
+    ensureVoiceChannelsQuietly(client, db, g.id); // servers set up before voice channels existed
+  }
   // Keep every server's commands up to date with this version (they're only sent on joining otherwise).
   if (process.env.REFRESH_COMMANDS !== 'false') {
     Promise.allSettled(c.guilds.cache.map((g) => g.commands.set(commandData))).then((results) => {

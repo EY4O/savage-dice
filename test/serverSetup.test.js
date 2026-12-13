@@ -114,11 +114,22 @@ test('joining a server sets it up: GM and Players roles, public and private chan
   const s = fakeServer();
   const { lines, problems } = await setupServer({ guild: s.guild, client: s.client, db });
   assert.deepEqual(problems, []);
-  assert.deepEqual(names(s), ['DM Screen', 'Savage Worlds', 'character-sheets', 'dm-screen', 'how-to-play', 'the-table']);
+  assert.deepEqual(names(s), ['DM Screen', 'Savage Worlds', 'character-sheets', 'dm-screen', 'how-to-play', 'the-table', '🎲 Table Voice', '🔒 GM Private']);
 
   const settings = db.getSettings('g1');
   const gm = s.roleList.get(settings.gm_role_id);
   const players = s.roleList.get(settings.player_role_id);
+
+  // Voice: the party talks in Table Voice; GM Private is for GMs only.
+  s.memberRoles.set('p1', new Set([players.id]));
+  assert.equal(s.channels.get(settings.table_voice_id).type, ChannelType.GuildVoice);
+  assert.equal(s.channels.get(settings.table_voice_id).parent, settings.table_category_id);
+  assert.equal(s.canSee('p1', '🎲 Table Voice'), true);
+  assert.equal(s.canSee('owner', '🎲 Table Voice'), true);
+  assert.equal(s.canSee('owner', '🔒 GM Private'), true, 'the GM');
+  assert.equal(s.canSee('p1', '🔒 GM Private'), false, 'a player');
+  assert.equal(s.canSee('runner', '🔒 GM Private'), false, 'someone with no role');
+  assert.match(lines.join('\n'), /Voice: <#\d+> for the whole table/);
   assert.equal(gm.name, 'GM');
   assert.equal(players.name, 'Players');
   assert.ok(s.memberRoles.get('owner').has(gm.id), 'the owner is made GM');
@@ -196,7 +207,7 @@ test('missing permissions are reported, and the rest still happens', async () =>
   const { problems } = await setupServer({ guild: s.guild, client: s.client, db });
   assert.ok(problems.some((p) => /GM role/.test(p)));
   assert.ok(problems.some((p) => /Players role/.test(p)));
-  assert.equal(s.channels.size, 6, 'channels still made');
+  assert.equal(s.channels.size, 8, 'channels still made (6 text and category, 2 voice)');
 
   const t = fakeServer({ roleTooLow: true });
   const r = await setupServer({ guild: t.guild, client: t.client, db: openDb(':memory:') });

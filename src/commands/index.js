@@ -29,6 +29,7 @@ import { autocomplete } from '../util.js';
 import * as rollPanel from '../rollPanel.js';
 import * as combatButtons from '../combatButtons.js';
 import * as heroBuilder from '../heroBuilder.js';
+import * as voice from '../voice.js';
 
 const all = [
   help, tutorial, campaign, session, schedule,
@@ -75,4 +76,5 @@ export const buttonHandlers = [
   [rollPanel.PREFIX, rollPanel.handleComponent],
   [combatButtons.PREFIX, combatButtons.handleComponent],
   [heroBuilder.PREFIX, heroBuilder.handleComponent],
+  [voice.PREFIX, voice.handleComponent],
 ];

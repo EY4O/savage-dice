@@ -27,6 +27,8 @@ function fakeDiscord() {
       },
       messages: { fetch: async (mid) => { if (!messages.has(mid)) throw new Error('Unknown Message'); return messages.get(mid); } },
       async setPosition(p) { ch.position = p; },
+      async setName(n) { ch.name = n; },
+      async setParent(p, opts) { ch.parentId = p; ch.parent = p; ch.lockedOnMove = opts?.lockPermissions; },
     };
     channels.set(id, ch);
     return ch;
@@ -62,7 +64,7 @@ function gmRun(db, client, sub, options = {}) {
   return commands.get('schedule').execute(i, { db, client }).then(() => replies);
 }
 
-test('the first /gm schedule set makes a read-only #next-game near the top, with a live card', async () => {
+test('the first /gm schedule set makes a read-only #next-game at the top of the server, with a live card', async () => {
   const db = openDb(':memory:');
   const d = fakeDiscord();
   db.setSetting('g1', 'table_category_id', d.category.id);
@@ -72,8 +74,8 @@ test('the first /gm schedule set makes a read-only #next-game near the top, with
   assert.equal(d.created.length, 1);
   const ch = d.created[0];
   assert.equal(ch.name, SCHEDULE_CHANNEL_NAME);
-  assert.equal(ch.parent, d.category.id, 'in the Savage Worlds category');
-  assert.equal(ch.position, 1, 'just under #how-to-play');
+  assert.equal(ch.parentId, null, 'not in any category');
+  assert.equal(ch.position, 0, 'first in the channel list');
   assert.match(reply.content, new RegExp(`Made <#${ch.id}>`));
 
   // Who can do what: Players still see it, but nobody except the bot can post.
@@ -125,6 +127,22 @@ test('a deleted card or channel comes back; no Manage Channels just means no cha
   const r = await refreshScheduleCard(noPerms, db2, 'g1', { create: true });
   assert.equal(r.channel, null);
   assert.match(r.error, /Missing Permissions/);
+});
+
+test('a #next-game made inside the Savage Worlds category is moved to the top, keeping its access', async () => {
+  const db = openDb(':memory:');
+  const d = fakeDiscord();
+  db.setSetting('g1', 'table_category_id', d.category.id);
+  const old = d.created[0] ?? await d.client.guilds.fetch().then((g) => g.channels.create({ name: 'next-game', parent: d.category.id, position: 1 }));
+  db.setSetting('g1', 'schedule_channel_id', old.id);
+  await refreshScheduleCard(d.client, db, 'g1');
+  assert.equal(old.parentId, d.category.id, 'only moved when asked to make sure it exists');
+  await refreshScheduleCard(d.client, db, 'g1', { create: true });
+  assert.equal(old.parentId, null);
+  assert.equal(old.position, 0);
+  assert.equal(old.lockedOnMove, false, 'keeps its own read-only access');
+  assert.equal(old.name, '📅-next-game', 'gets the calendar');
+  assert.equal(d.created.length, 1, 'moved, not remade');
 });
 
 test('when a weekly game starts, the card moves on to next week', async () => {

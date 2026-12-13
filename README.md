@@ -18,7 +18,8 @@ It rolls the dice, keeps everyone's character sheets, deals the initiative cards
 - 🙈 **A private GM screen**: secret rolls, NPCs and monsters (paste a stat block and it reads it), attacks against the heroes.
 - 🏠 **Private character rooms**: each hero gets a channel only their player and the GMs can see, with their live sheet, backstory and any handouts the GM leaves.
 - ⏳ **Dramatic Tasks, Advances, Conditions**: race-the-clock challenges, levelling up (with Rank checks), Distracted, Vulnerable, Stunned and the rest.
-- 📅 **Scheduling**: set the next game once and everyone sees it in their own time zone, with a reminder ping before it starts. A read-only `#next-game` channel at the top always shows when it is.
+- 📅 **Scheduling**: set the next game once and everyone sees it in their own time zone, with a reminder ping before it starts. A read-only `📅-next-game` channel at the very top always shows when it is.
+- 🔊 **Voice channels**: **🎲 Table Voice** for the whole party, and **🔒 GM Private**, which only GMs see. `/gm private invite player:@someone` lets one player in for a private word.
 - 🎓 **Tutorials**: a 10-minute practice adventure for new players, and a hands-on tour for GMs.
 - ♿ **Plain-text mode** for screen readers: results in plain words, without emoji or symbols.
 
@@ -62,7 +63,7 @@ You don't need to turn on any of the "Privileged Gateway Intents" switches.
 Copy this link, replace `YOUR_APP_ID` with the Application ID from step 3, and open it in your browser:
 
 ```
-https://discord.com/oauth2/authorize?client_id=YOUR_APP_ID&scope=bot+applications.commands&permissions=268528656
+https://discord.com/oauth2/authorize?client_id=YOUR_APP_ID&scope=bot+applications.commands&permissions=271674384
 ```
 
 Pick your server and click **Authorize**. This gives the bot only what it needs: reading and sending messages, pinning, and making channels and roles (for the GM screen and character rooms).
@@ -177,6 +178,7 @@ GM-only commands live under **`/gm`** (plus `/dm` and `/npc`). All three are hid
 | `/condition add npc:…` | Put a condition on an NPC or a hero. |
 | `/gm session start`, `end` | Track sessions; `end` posts a recap with everyone's notes. |
 | `/gm schedule set date:friday time:7:30pm timezone:Europe/London repeat:Every week` | Set the next game, with reminder pings. Dates: `friday`, `tomorrow`, `Dec 20`, `20 December` or `2026-12-20`. `/gm schedule cancel` |
+| `/gm private invite player:@someone` · `/gm private end` | Let one player into the GM-only **🔒 GM Private** voice channel (they get a direct message with the link), and shut it again. |
 | `/gm campaign new`, `restore` | Start a new adventure. Old heroes are saved, not deleted, and can be brought back. |
 | `/dm rooms` | Turn character rooms on or off. `clean_up:True` deletes rooms of retired heroes. |
 | `/dm setup-server` | Run the server setup again (only adds what's missing). |
@@ -249,7 +251,8 @@ src/
   turns.js              /gm init next
   dramatic.js           Dramatic Tasks
   schedule.js           /schedule: dates, time zones, reminders
-  scheduleChannel.js    the read-only #next-game channel and its live card
+  scheduleChannel.js    the read-only #📅-next-game channel and its live card
+  voice.js              Table Voice and GM Private voice channels, /gm private
   heroBuilder.js        "Make my hero": the step-by-step builder behind a button in #how-to-play
   plainText.js          plain-text versions of messages for screen readers
   skillinfo.js          /skill reference (our own summaries, not rulebook text)

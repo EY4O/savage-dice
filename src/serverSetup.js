@@ -17,6 +17,7 @@ import { GM_COMMAND_PERMISSION } from './util.js';
 import { roomsEnabled, syncRooms } from './rooms.js';
 import { helpPage } from './commands/help.js';
 import { ensureBuilderCard } from './heroBuilder.js';
+import { ensureVoiceChannels } from './voice.js';
 
 export const GM_ROLE_NAMES = ['gm', 'gms', 'game master', 'dm', 'dungeon master', 'narrator'];
 export const PLAYER_ROLE_NAMES = ['players', 'player', 'party', 'pcs', 'pc'];
@@ -198,6 +199,10 @@ export async function setupServer({ guild, client, db, by = null }) {
       await setAccess(table.table, table.botId, writers, { reason });
       await setAccess(table.howto, table.botId, Object.fromEntries(roleIds.map((id) => [id, id === gm?.role.id ? 'write' : 'read'])), { reason });
     });
+    const vc = await step('Voice channels (needs Manage Channels)', () => ensureVoiceChannels(client, db, guild.id, reason, guild));
+    if (vc) {
+      lines.push(`🔊 Voice: <#${vc.table.id}> for the whole table, and <#${vc.private.id}> for GMs only (\`/gm private invite\` lets one player in for a private word).`);
+    }
   }
 
   // ---- private DM screen: GM role only ----

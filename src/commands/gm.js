@@ -12,6 +12,7 @@ import { GM_COMMAND_PERMISSION, ephemeral, esc, gmFlags, requireGm } from '../ut
 import { endGmTutorial, startGmTutorial } from '../gmTutorial.js';
 import { listBackups, makeBackup } from '../backup.js';
 import { feedbackLine } from './feedback.js';
+import * as voice from '../voice.js';
 
 const SUB_COMMAND = 1;
 const SUB_COMMAND_GROUP = 2;
@@ -85,6 +86,7 @@ function buildJson() {
         options: [{ type: 4, name: 'count', description: 'How many (default 10)', min_value: 1, max_value: 25 }],
       },
       ...groups,
+      voice.privateGroup,
     ],
   };
 }
@@ -103,6 +105,7 @@ export async function execute(interaction, ctx) {
       ? startGmTutorial(interaction, ctx, interaction.options.getString('track') ?? 'new')
       : endGmTutorial(interaction, ctx);
   }
+  if (group === 'private') return sub === 'invite' ? voice.invite(interaction, ctx) : voice.end(interaction, ctx);
   // The original command does the work; it reads the subcommand and options the same way.
   if (group) return SOURCES[group].execute(interaction, ctx);
 
