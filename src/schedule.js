@@ -1,6 +1,8 @@
 // Game scheduling: turning "Friday 7:30pm, Europe/London" into a moment in time, and the reminder loop.
 // Discord shows <t:unix:F> timestamps in each reader's own time zone, so nobody has to convert.
 
+import { refreshScheduleCard } from './scheduleChannel.js';
+
 const DAY = 86400;
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
@@ -17,6 +19,59 @@ export function isTimeZone(tz) {
 
 export function timeZones() {
   return Intl.supportedValuesOf('timeZone');
+}
+
+/** The zones most tables use, with everyday names to search by. Shown first, and on their own when nothing is typed. */
+export const COMMON_ZONES = [
+  ['America/Los_Angeles', 'US Pacific: Los Angeles, Seattle, Vancouver'],
+  ['America/Denver', 'US Mountain: Denver, Calgary'],
+  ['America/Phoenix', 'Arizona: Phoenix'],
+  ['America/Chicago', 'US Central: Chicago, Dallas, Winnipeg'],
+  ['America/New_York', 'US Eastern: New York, Miami, Toronto'],
+  ['America/Halifax', 'Atlantic Canada: Halifax'],
+  ['America/Anchorage', 'Alaska: Anchorage'],
+  ['Pacific/Honolulu', 'Hawaii: Honolulu'],
+  ['America/Mexico_City', 'Mexico: Mexico City'],
+  ['America/Sao_Paulo', 'Brazil: São Paulo, Rio'],
+  ['America/Argentina/Buenos_Aires', 'Argentina: Buenos Aires'],
+  ['Europe/London', 'UK: London, Edinburgh (GMT/BST)'],
+  ['Europe/Dublin', 'Ireland: Dublin'],
+  ['Europe/Paris', 'Central Europe: Paris, Berlin, Madrid, Rome, Amsterdam'],
+  ['Europe/Athens', 'Eastern Europe: Athens, Helsinki, Kyiv'],
+  ['Europe/Moscow', 'Moscow, Istanbul'],
+  ['Africa/Johannesburg', 'South Africa: Johannesburg, Cape Town'],
+  ['Asia/Dubai', 'Gulf: Dubai'],
+  ['Asia/Kolkata', 'India: Mumbai, Delhi'],
+  ['Asia/Singapore', 'Singapore, Manila, Perth'],
+  ['Asia/Tokyo', 'Japan and Korea: Tokyo, Seoul'],
+  ['Australia/Sydney', 'Australia East: Sydney, Melbourne'],
+  ['Pacific/Auckland', 'New Zealand: Auckland'],
+  ['UTC', 'UTC (no daylight saving)'],
+];
+
+/** "3:15 pm" right now in a zone, for the menu. */
+function nowIn(tz, nowMs) {
+  return new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(nowMs).toLowerCase();
+}
+
+/**
+ * Time zone menu choices for what's been typed: the saved zone first, then common zones (matched on
+ * everyday names too, like "eastern", "uk" or "sydney"), then any other zone whose name matches.
+ */
+export function zoneChoices(typed, saved, nowMs = Date.now()) {
+  const q = String(typed ?? '').trim().toLowerCase().replace(/_/g, ' ');
+  const plain = (z) => z.toLowerCase().replace(/_/g, ' ');
+  const label = new Map(COMMON_ZONES);
+  const matches = (z) => !q || plain(z).includes(q) || (label.get(z) ?? '').toLowerCase().includes(q);
+  const order = [];
+  if (saved && isTimeZone(saved) && matches(saved)) order.push(saved);
+  for (const [z] of COMMON_ZONES) if (matches(z)) order.push(z);
+  if (q) for (const z of timeZones()) if (plain(z).includes(q)) order.push(z);
+  const unique = [...new Set(order)].slice(0, 25);
+  return unique.map((z) => {
+    const name = `${z === saved ? '⭐ ' : ''}${label.get(z) ?? z.replace(/_/g, ' ')} · ${nowIn(z, nowMs)} now${z === saved ? ' (saved)' : ''}`;
+    return { name: name.slice(0, 100), value: z };
+  });
 }
 
 /** The wall-clock date and time at `ms` in a time zone. */
@@ -84,7 +139,39 @@ export function parseDate(text, tz, nowMs, time) {
     if (check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) throw new ScheduleError('That date doesn\'t exist.');
     return { y, mo, d };
   }
-  throw new ScheduleError('I couldn\'t read that date. Try `2026-12-20`, `friday`, `today` or `tomorrow`.');
+  const named = monthNameDate(t, today);
+  if (named) return named;
+  throw new ScheduleError('I couldn\'t read that date. Try `friday`, `tomorrow`, `Dec 20`, `20 December` or `2026-12-20`.');
+}
+
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+
+/**
+ * "dec 20", "december 20th", "20 dec", "20th of December", "Dec 20, 2027" → {y, mo, d}.
+ * Without a year: this year, or next year if that day has already gone by.
+ * (Number-only dates like 12/20 are left out on purpose: US and UK read them differently.)
+ */
+function monthNameDate(t, today) {
+  const words = t.replace(/[,.]/g, ' ').replace(/\bof\b/g, ' ').trim().split(/\s+/);
+  let mo = null;
+  let d = null;
+  let y = null;
+  for (const w of words) {
+    const month = w.length >= 3 ? MONTHS.findIndex((m) => m.startsWith(w) || (w === 'sept' && m === 'september')) : -1;
+    const num = /^(\d{1,4})(st|nd|rd|th)?$/.exec(w);
+    if (month >= 0 && mo == null) mo = month + 1;
+    else if (num && Number(num[1]) > 31 && y == null && !num[2]) y = Number(num[1]);
+    else if (num && d == null) d = Number(num[1]);
+    else return null;
+  }
+  if (mo == null || d == null) return null;
+  if (y == null) {
+    y = today.y;
+    if (mo < today.mo || (mo === today.mo && d < today.d)) y += 1;
+  }
+  const check = new Date(Date.UTC(y, mo - 1, d));
+  if (check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) throw new ScheduleError('That date doesn\'t exist.');
+  return { y, mo, d };
 }
 
 /** The game's start, in unix seconds. */
@@ -155,6 +242,8 @@ export function startScheduler(client, db, everyMs = 60_000) {
       // Save first, so a failed send can't cause repeated pings.
       if (next) db.saveSchedule(next);
       else db.endSchedule(s.guild_id);
+      // The game started (or was missed): #next-game moves on to the next date, or to "nothing yet".
+      if (action !== 'lead') await refreshScheduleCard(client, db, s.guild_id);
       if (action === 'skip') continue;
       try {
         const settings = db.getSettings(s.guild_id);

@@ -16,6 +16,7 @@ import { fetchChannel, setupDmScreen, syncAll } from './sheetsChannel.js';
 import { GM_COMMAND_PERMISSION } from './util.js';
 import { roomsEnabled, syncRooms } from './rooms.js';
 import { helpPage } from './commands/help.js';
+import { ensureBuilderCard } from './heroBuilder.js';
 
 export const GM_ROLE_NAMES = ['gm', 'gms', 'game master', 'dm', 'dungeon master', 'narrator'];
 export const PLAYER_ROLE_NAMES = ['players', 'player', 'party', 'pcs', 'pc'];
@@ -123,6 +124,8 @@ async function makeTableChannels(guild, client, db, reason) {
     await msg.pin().catch(() => {});
   }
   if (made.includes(table)) await table.send(TABLE_HELLO);
+  // The "Make my hero" buttons, under the welcome (posted once, kept up to date after).
+  await ensureBuilderCard(client, db, guild.id);
   return { category, howto, table, made, botId: me.id };
 }
 

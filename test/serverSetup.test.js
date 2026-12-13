@@ -55,7 +55,18 @@ function fakeServer({ roles = [], canManageRoles = true, roleTooLow = false, eve
         },
         delete: async (id) => cache.delete(id),
       },
-      send: async (m) => { sent.push({ channel: opts.name, m }); return { pin: async () => {} }; },
+      send: async (m) => {
+        const msg = { id: `msg${sent.length}`, pin: async () => {}, edit: async () => {} };
+        sent.push({ channel: opts.name, m, id: msg.id });
+        return msg;
+      },
+      messages: {
+        fetch: async (id) => {
+          const found = sent.find((x) => x.id === id);
+          if (!found) throw new Error('Unknown Message');
+          return { id, edit: async () => {} };
+        },
+      },
     };
     channels.set(ch.id, ch);
     return ch;
@@ -117,6 +128,8 @@ test('joining a server sets it up: GM and Players roles, public and private chan
   assert.match(lines.join('\n'), /Made the <@&\d+> role/);
 
   const welcome = s.sent.find((x) => x.channel === 'how-to-play').m;
+  const builder = s.sent.filter((x) => x.channel === 'how-to-play')[1]?.m;
+  assert.match(builder?.content ?? '', /Make your hero, step by step/, 'the hero builder buttons go under the welcome');
   assert.match(welcome.content, /\/tutorial start/);
   assert.ok(welcome.content.includes(`<#${settings.table_channel_id}>`), 'the welcome links the table channel');
   assert.ok(s.sent.some((x) => x.channel === 'the-table'));

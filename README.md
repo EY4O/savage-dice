@@ -13,12 +13,12 @@ It rolls the dice, keeps everyone's character sheets, deals the initiative cards
 ## What it does
 
 - 🎲 **Dice that "ace"**: every die rerolls and adds when it hits its highest number. Trait rolls add the **Wild Die**, and the bot tells you if you succeeded, how many **raises** you got, or if it was a **critical failure**.
-- 📜 **Character sheets**: attributes, skills, Edges, Hindrances, weapons, Bennies. Parry and Toughness are worked out for you. Your sheet has **roll buttons**, so you don't have to type anything.
+- 📜 **Character sheets**: attributes, skills, Edges, Hindrances, weapons, Bennies. Parry and Toughness are worked out for you. Your sheet has **roll buttons**, so you don't have to type anything. New players can press **🧙 Make my hero** in #how-to-play to build a hero step by step (attributes, skills, gear) with buttons, with the points worked out for them.
 - ⚔️ **Fights**: the Action Deck deals initiative cards (Jokers and all). Hits are compared to Toughness, and Shaken and Wounds are written onto the sheet. **Buttons** run the fight: Next turn, Deal next round, Recover, Soak with a Benny, and a private actions panel for each hero (attack a foe, roll a skill) and each NPC, so nobody has to remember a command.
 - 🙈 **A private GM screen**: secret rolls, NPCs and monsters (paste a stat block and it reads it), attacks against the heroes.
 - 🏠 **Private character rooms**: each hero gets a channel only their player and the GMs can see, with their live sheet, backstory and any handouts the GM leaves.
 - ⏳ **Dramatic Tasks, Advances, Conditions**: race-the-clock challenges, levelling up (with Rank checks), Distracted, Vulnerable, Stunned and the rest.
-- 📅 **Scheduling**: set the next game once and everyone sees it in their own time zone, with a reminder ping before it starts.
+- 📅 **Scheduling**: set the next game once and everyone sees it in their own time zone, with a reminder ping before it starts. A read-only `#next-game` channel at the top always shows when it is.
 - 🎓 **Tutorials**: a 10-minute practice adventure for new players, and a hands-on tour for GMs.
 - ♿ **Plain-text mode** for screen readers: results in plain words, without emoji or symbols.
 
@@ -176,7 +176,7 @@ GM-only commands live under **`/gm`** (plus `/dm` and `/npc`). All three are hid
 | `/gear add item:Ruby player:@someone` | Hand out loot (or take money with `/gear money`). |
 | `/condition add npc:…` | Put a condition on an NPC or a hero. |
 | `/gm session start`, `end` | Track sessions; `end` posts a recap with everyone's notes. |
-| `/gm schedule set date:friday time:7:30pm timezone:Europe/London repeat:Every week` | Set the next game, with reminder pings. `/gm schedule cancel` |
+| `/gm schedule set date:friday time:7:30pm timezone:Europe/London repeat:Every week` | Set the next game, with reminder pings. Dates: `friday`, `tomorrow`, `Dec 20`, `20 December` or `2026-12-20`. `/gm schedule cancel` |
 | `/gm campaign new`, `restore` | Start a new adventure. Old heroes are saved, not deleted, and can be brought back. |
 | `/dm rooms` | Turn character rooms on or off. `clean_up:True` deletes rooms of retired heroes. |
 | `/dm setup-server` | Run the server setup again (only adds what's missing). |
@@ -219,7 +219,7 @@ npm start         # run the bot
 npm test          # node --test
 ```
 
-Run `npm run deploy` again whenever command definitions change. When the bot joins a new server, it registers its commands there and runs the setup by itself; to turn that off, set `AUTO_SETUP=false` in `.env`. Other optional settings in `.env`:
+Each time the bot starts, it brings its commands up to date in every server it's in (set `REFRESH_COMMANDS=false` to skip that; `npm run deploy` does it for your `GUILD_ID` server by hand). When the bot joins a new server, it registers its commands there and runs the setup by itself; to turn that off, set `AUTO_SETUP=false` in `.env`. Other optional settings in `.env`:
 
 - `DB_PATH`: where the database goes (backups go in a `backups` folder next to it).
 - `BACKUP_KEEP`: how many daily backups to keep (default 14). `BACKUPS=false` turns them off.
@@ -249,6 +249,8 @@ src/
   turns.js              /gm init next
   dramatic.js           Dramatic Tasks
   schedule.js           /schedule: dates, time zones, reminders
+  scheduleChannel.js    the read-only #next-game channel and its live card
+  heroBuilder.js        "Make my hero": the step-by-step builder behind a button in #how-to-play
   plainText.js          plain-text versions of messages for screen readers
   skillinfo.js          /skill reference (our own summaries, not rulebook text)
   edgeinfo.js           /edge reference (ditto)

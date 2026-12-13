@@ -171,6 +171,9 @@ const MIGRATIONS = [
   ['guild_settings', 'timezone', 'TEXT'],            // for /schedule
   ['guild_settings', 'rooms_category_id', 'TEXT'],   // the private "Character Rooms" category
   ['guild_settings', 'rooms_enabled', 'INTEGER'],    // null/1 = on, 0 = off
+  ['guild_settings', 'schedule_channel_id', 'TEXT'], // read-only #next-game channel
+  ['guild_settings', 'schedule_message_id', 'TEXT'], // the live "next game" card in it
+  ['guild_settings', 'builder_message_id', 'TEXT'],  // the "Make my hero" card in #how-to-play
   ['characters', 'background', 'TEXT'],              // backstory, shown in the hero's room
   ['characters', 'room_channel_id', 'TEXT'],         // the hero's private room
   ['characters', 'room_message_id', 'TEXT'],         // the pinned, live sheet in it
@@ -185,7 +188,8 @@ const JSON_FIELDS = { characters: ['skills', 'weapons', 'conditions', 'advance_l
 const SETTING_KEYS = [
   'sheets_channel_id', 'dm_screen_channel_id', 'category_id', 'gm_role_id', 'gm_bennies',
   'table_category_id', 'table_channel_id', 'howto_channel_id', 'player_role_id', 'plain_text', 'timezone',
-  'rooms_category_id', 'rooms_enabled',
+  'rooms_category_id', 'rooms_enabled', 'schedule_channel_id', 'schedule_message_id',
+  'builder_message_id',
 ];
 
 function hydrate(table, row) {

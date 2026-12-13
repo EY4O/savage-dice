@@ -4,7 +4,7 @@ import { openDb } from '../src/db.js';
 import { commands, commandData } from '../src/commands/index.js';
 import { rollComponents, handleComponent } from '../src/rollPanel.js';
 import { plainText, plainPayload, makePlain, wantsPlain } from '../src/plainText.js';
-import { parseTime, parseDate, parseWhen, zonedToUtc, dueReminder, reminderText, ScheduleError } from '../src/schedule.js';
+import { parseTime, parseDate, parseWhen, zonedToUtc, dueReminder, reminderText, ScheduleError, COMMON_ZONES, isTimeZone, zoneChoices, humanMinutes } from '../src/schedule.js';
 
 const HERO = {
   name: 'Red', agility: 'd8', smarts: 'd6', spirit: 'd6', strength: 'd8', vigor: 'd8',
@@ -29,6 +29,8 @@ function fake({ command, sub, options = {}, user = 'p1', gm = false, customId, v
     },
     isStringSelectMenu: () => Boolean(values),
     reply: async (p) => replies.push(p),
+    deferReply: async () => {},
+    editReply: async (p) => replies.push(p),
     followUp: async (p) => replies.push(p),
     update: async (p) => replies.push({ updated: true, ...p }),
   };
@@ -197,8 +199,48 @@ test('times, dates and time zones', () => {
   assert.deepEqual(parseDate('sun', 'UTC', sunday, { h: 18, mi: 0 }), { y: 2026, mo: 12, d: 13 }, 'later today');
   assert.deepEqual(parseDate('sunday', 'UTC', sunday, { h: 9, mi: 0 }), { y: 2026, mo: 12, d: 20 }, 'already passed: next week');
   assert.throws(() => parseDate('2026-02-30', 'UTC', sunday), ScheduleError);
+
+  // Written months, either way round, short or long, with or without a year.
+  const dec20 = { y: 2026, mo: 12, d: 20 };
+  for (const t of ['Dec 20', 'dec 20', 'December 20', 'december 20th', '20 Dec', '20 december', '20th of December', 'Dec. 20', 'Dec 20, 2026']) {
+    assert.deepEqual(parseDate(t, 'UTC', sunday), dec20, t);
+  }
+  assert.deepEqual(parseDate('Jan 3', 'UTC', sunday), { y: 2027, mo: 1, d: 3 }, 'already gone this year: next year');
+  assert.deepEqual(parseDate('Dec 13', 'UTC', sunday), { y: 2026, mo: 12, d: 13 }, 'today counts');
+  assert.deepEqual(parseDate('5 march 2027', 'UTC', sunday), { y: 2027, mo: 3, d: 5 });
+  assert.deepEqual(parseDate('sept 9', 'UTC', sunday), { y: 2027, mo: 9, d: 9 });
+  assert.throws(() => parseDate('Feb 30', 'UTC', sunday), /doesn't exist/);
+  for (const bad of ['dec', '12/20', 'dec 20 21', 'banana 20', 'de 20']) assert.throws(() => parseDate(bad, 'UTC', sunday), ScheduleError, bad);
+
+  // Time zone menu: common zones from everywhere when nothing is typed (not 25 African zones), everyday names work.
+  for (const [z] of COMMON_ZONES) assert.ok(isTimeZone(z), z);
+  const empty = zoneChoices('', null, sunday);
+  assert.equal(empty.length, COMMON_ZONES.length);
+  assert.ok(empty.length <= 25);
+  assert.ok(empty.some((c) => c.value === 'America/New_York') && empty.some((c) => c.value === 'Europe/London') && empty.some((c) => c.value === 'Australia/Sydney'));
+  assert.ok(empty.every((c) => c.name.length <= 100 && /\d:\d\d [ap]m now/.test(c.name)));
+  assert.match(empty.find((c) => c.value === 'Europe/London').name, /12:00 pm now/);
+  assert.equal(zoneChoices('eastern', null, sunday)[0].value, 'America/New_York');
+  assert.equal(zoneChoices('uk', null, sunday)[0].value, 'Europe/London');
+  assert.equal(zoneChoices('new york', null, sunday)[0].value, 'America/New_York');
+  assert.ok(zoneChoices('lagos', null, sunday).some((c) => c.value === 'Africa/Lagos'), 'any zone can still be found by name');
+  const saved = zoneChoices('', 'Asia/Tokyo', sunday);
+  assert.equal(saved[0].value, 'Asia/Tokyo');
+  assert.match(saved[0].name, /saved/);
+  assert.equal(saved.filter((c) => c.value === 'Asia/Tokyo').length, 1);
   assert.equal(parseWhen({ date: '2026-12-20', time: '7:30pm', tz: 'Europe/London', nowMs: sunday }), Date.UTC(2026, 11, 20, 19, 30) / 1000);
   assert.throws(() => parseWhen({ date: 'friday', time: '19:00', tz: 'Mars/Olympus', nowMs: sunday }), /time zone/);
+});
+
+test('remind is a menu: every choice is readable and within a week', () => {
+  const opt = commandData.find((c) => c.name === 'gm').options
+    .find((o) => o.name === 'schedule').options.find((o) => o.name === 'set').options.find((o) => o.name === 'remind');
+  assert.ok(opt.choices.length >= 5);
+  assert.ok(opt.choices.some((c) => c.value === 60 && /default/.test(c.name)));
+  assert.ok(opt.choices.some((c) => c.value === 0));
+  for (const c of opt.choices) assert.ok(c.value >= 0 && c.value <= 10080, c.name);
+  assert.equal(humanMinutes(1440), '1 day');
+  assert.equal(humanMinutes(120), '2 hours');
 });
 
 test('reminders: an early ping, then game time, then the next week', () => {

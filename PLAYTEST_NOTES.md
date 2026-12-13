@@ -32,6 +32,13 @@ What we found while trying the bot in Discord, and what was done about it. Newes
   - Dramatic Tasks: **Roll for the task** (opens your own skill menu) and **Next round** (GM, when no fight is running).
   - Old buttons can't skip a turn: each one knows which round and turn it was made for.
 
+- `/gm schedule set`: it wasn't clear how to write the date, and `Dec 20` wasn't understood. **Fixed:** written months now work either way round (`Dec 20`, `December 20th`, `20 Dec`, `20th of December`, with or without a year; without one, the next time that day comes round). `12/20` is still refused on purpose: the US and UK read it differently.
+- The time zone menu showed only African zones (the first 25 of hundreds, A to Z). **Fixed:** with nothing typed it shows common zones from around the world with everyday names and the local time now ("US Eastern: New York, Miami, Toronto · 3:15 pm now"); typing "eastern", "uk", "sydney" or any city works; the saved zone comes first.
+- The `remind` box wanted a number of minutes. **Fixed:** it's a menu now (15 minutes … a week before, or no early ping).
+- Asked for: a read-only channel near the top that shows the schedule. **Added:** `#next-game`, made the first time a game is set (just under #how-to-play; same people can see it as the table, only the bot posts). One card, kept up to date: the next game, the next three dates if it repeats, and "No game scheduled" after a cancel or a one-off game.
+- Asked for: buttons under the #how-to-play instructions that walk a player through making their sheet. **Added:** a "🧙 Make my hero" card (with "📜 Show my hero"). Name and concept in a pop-up, then attributes (5 raises), skills (12 points, costs worked out, including 2 a step past the attribute), gear (common weapons, armor +0 to +4, other gear typed in, $500 to start), then the finished sheet with roll menus. Saved as they go; only the player sees the steps. Edges and Hindrances are left to the GM and `/sheet set`.
+- Changed command hints didn't reach the second server, because commands were only sent on joining. **Fixed:** the bot updates its commands in every server each time it starts.
+
 **Still to look at**
 - `/npc generate` NPCs without "Practice" in the name aren't tidied up by the tutorial (by design, but worth a note in the step).
 - ~~Could `/gm init add` take several NPCs at once?~~ Done: the menu under "Encounter started" takes several.

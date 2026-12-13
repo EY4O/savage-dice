@@ -28,6 +28,7 @@ import * as feedback from './feedback.js';
 import { autocomplete } from '../util.js';
 import * as rollPanel from '../rollPanel.js';
 import * as combatButtons from '../combatButtons.js';
+import * as heroBuilder from '../heroBuilder.js';
 
 const all = [
   help, tutorial, campaign, session, schedule,
@@ -48,6 +49,7 @@ export const commandData = all.map((c) => {
 export const modalHandlers = new Map([
   [npc.MODAL_ID, npc.handleModal],
   [sheet.BACKGROUND_MODAL, sheet.handleBackgroundModal],
+  [heroBuilder.MODAL_PREFIX, heroBuilder.handleModal],
 ]);
 // Commands whose autocomplete isn't the shared character/NPC one.
 export const autocompleteOverrides = new Map([
@@ -72,4 +74,5 @@ export const buttonHandlers = [
   [tutorial.BUTTON_PREFIX, tutorial.handleButton],
   [rollPanel.PREFIX, rollPanel.handleComponent],
   [combatButtons.PREFIX, combatButtons.handleComponent],
+  [heroBuilder.PREFIX, heroBuilder.handleComponent],
 ];
