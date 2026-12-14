@@ -5,9 +5,10 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, execFile } from 'node:child_process';
 import { parse as parseEnv } from 'dotenv';
 import { BotProcess } from './botProcess.js';
+import { SetupError, checkToken, listServers, inviteLink, readEnv, updateEnvFile, validServerId } from './setup.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PAGE = fileURLToPath(new URL('./page.html', import.meta.url));
@@ -49,10 +50,30 @@ async function readBody(req) {
     body += chunk;
     if (body.length > 10_000) throw new Error('too big');
   }
-  return body ? JSON.parse(body) : {};
+  try {
+    return body ? JSON.parse(body) : {};
+  } catch {
+    throw new SetupError('The page sent something I couldn\'t read. Reload it and try again.');
+  }
 }
 
-export function createManagerServer({ bot, key, port, settings, onSettings = () => {}, envPath = join(ROOT, '.env'), pageHtml }) {
+/** Runs scripts/make-desktop-shortcut.ps1 (Windows only). */
+export function makeDesktopShortcuts(root = ROOT) {
+  if (process.platform !== 'win32') return Promise.resolve({ ok: false, message: 'Desktop shortcuts are made on Windows only.' });
+  return new Promise((done) => {
+    execFile('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(root, 'scripts', 'make-desktop-shortcut.ps1')],
+      { windowsHide: true, timeout: 30_000 }, (err, out) => {
+        const made = (String(out).match(/: True/g) ?? []).length;
+        done(err || !made ? { ok: false, message: 'I couldn\'t make the shortcuts. You can still double-click "Savage Dice Manager.cmd" in the bot\'s folder.' }
+          : { ok: true, message: `Made ${made} desktop shortcut${made === 1 ? '' : 's'}: "Savage Dice Manager" opens this page.` });
+      });
+  });
+}
+
+export function createManagerServer({
+  bot, key, port, settings, onSettings = () => {}, envPath = join(ROOT, '.env'), examplePath = join(ROOT, '.env.example'),
+  pageHtml, fetchImpl = fetch, makeShortcuts = makeDesktopShortcuts,
+}) {
   const html = (pageHtml ?? readFileSync(PAGE, 'utf8')).replace('__MANAGER_KEY__', key);
   const send = (res, code, body, type = 'application/json') => {
     res.writeHead(code, {
@@ -102,11 +123,49 @@ export function createManagerServer({ bot, key, port, settings, onSettings = () 
           onSettings(settings);
           return send(res, 200, { ok: true, settings });
         }
+        // --- The setup wizard ---
+        case 'GET /api/setup': {
+          const env = readEnv(envPath);
+          const appId = /^\d{17,20}$/.test(env.CLIENT_ID ?? '') ? env.CLIENT_ID : null;
+          return send(res, 200, {
+            tokenSet: Boolean(env.DISCORD_TOKEN?.trim()),
+            appId,
+            invite: appId ? inviteLink(appId) : null,
+            guildId: validServerId(env.GUILD_ID) ? env.GUILD_ID : null,
+            node: process.versions.node,
+            windows: process.platform === 'win32',
+          });
+        }
+        case 'POST /api/setup/token': {
+          const body = await readBody(req);
+          const found = await checkToken(body.token, { fetchImpl });
+          updateEnvFile(envPath, { DISCORD_TOKEN: found.token, CLIENT_ID: found.appId }, examplePath);
+          const running = Boolean(bot.child) || (await bot.status()).state === 'elsewhere';
+          return send(res, 200, {
+            ok: true, botName: found.botName, appId: found.appId, invite: inviteLink(found.appId), isPublic: found.isPublic, restartNeeded: running,
+          });
+        }
+        case 'POST /api/setup/servers': {
+          const token = readEnv(envPath).DISCORD_TOKEN?.trim();
+          if (!token) throw new SetupError('Save your bot\'s token first (step 2).');
+          return send(res, 200, { ok: true, servers: await listServers(token, { fetchImpl }), guildId: readEnv(envPath).GUILD_ID || null });
+        }
+        case 'POST /api/setup/server': {
+          const { guildId } = await readBody(req);
+          if (!validServerId(guildId)) throw new SetupError('That isn\'t a server ID.');
+          updateEnvFile(envPath, { GUILD_ID: guildId }, examplePath);
+          return send(res, 200, { ok: true });
+        }
+        case 'POST /api/setup/shortcuts':
+          return send(res, 200, await makeShortcuts());
         default:
           return send(res, 404, { error: 'Not found' });
       }
     } catch (err) {
-      return send(res, 500, { ok: false, message: err.message });
+      if (err instanceof SetupError) return send(res, 200, { ok: false, message: err.message });
+      // Don't echo the error text: a bad request body could contain the token.
+      console.error(`[manager] ${req.method} ${url.pathname} failed: ${err.name}`);
+      return send(res, 500, { ok: false, message: 'Something went wrong. Try again.' });
     }
   });
 }
@@ -123,6 +182,7 @@ async function main() {
   const port = Number(process.env.MANAGER_PORT) || DEFAULT_PORT;
   const url = `http://127.0.0.1:${port}`;
   const open = process.argv.includes('--open');
+  const pageUrl = process.argv.includes('--setup') ? `${url}/#setup` : url;
   const settingsPath = join(ROOT, 'data', 'manager.json');
   const settings = loadSettings(settingsPath);
   if (!existsSync(join(ROOT, 'node_modules', 'discord.js'))) {
@@ -137,7 +197,7 @@ async function main() {
   server.on('error', (err) => {
     if (err.code === 'EADDRINUSE') {
       console.log(`The manager is already open at ${url}`);
-      if (open) openBrowser(url);
+      if (open) openBrowser(pageUrl);
       process.exit(0);
     }
     console.error(err);
@@ -147,8 +207,8 @@ async function main() {
   server.listen(port, '127.0.0.1', async () => {
     console.log(`Savage Dice Manager is open at ${url}`);
     console.log('Keep this window open: closing it stops the bot too.');
-    if (open) openBrowser(url);
-    if (settings.startOnOpen) await bot.start();
+    if (open) openBrowser(pageUrl);
+    if (settings.startOnOpen && tokenIsSet(join(ROOT, '.env'))) await bot.start();
   });
 
   let quitting = false;

@@ -10,6 +10,8 @@
   "scripts": {
     "start": "node src/index.js",
     "manager": "node manager/server.js --open",
+    "setup": "node manager/server.js --open --setup",
+    "package": "node scripts/make-package.js",
     "deploy": "node src/deploy-commands.js",
     "test": "node --test test/"
   },

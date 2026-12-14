@@ -33,6 +33,16 @@ You'll need:
 - a **Discord server** where you're the owner or have "Manage Server"
 - about **20 minutes**, once
 
+### The easy way (Windows)
+
+1. Get the Savage Dice folder (step 2 below) and unzip it.
+2. Double-click **`Install Savage Dice.cmd`**. It installs Node.js if you don't have it (it asks first), gets what the bot needs, and opens a setup page in your browser.
+3. Follow the four steps on that page: make your bot in Discord, paste its token, add it to your server, and press **Start**. The page checks your token with Discord and saves it on your computer, so you never edit a file by hand.
+
+After that, open **Savage Dice Manager** (on your desktop, if you made shortcuts) whenever you play. On a Mac or Linux, run `npm install` and then `npm run setup` in the folder for the same setup page.
+
+Prefer to do it by hand? The steps below are the same thing, one at a time.
+
 ### 1. Install Node.js
 
 Node.js is the free program that runs the bot.
@@ -224,6 +234,8 @@ npm install
 npm run deploy    # register slash commands with your server (GUILD_ID), instantly
 npm start         # run the bot
 npm run manager   # control panel at http://127.0.0.1:4747 (MANAGER_PORT to change it)
+npm run setup     # the same, opened on the setup wizard
+npm run package   # dist/Savage-Dice.zip from the last commit, to hand to a new host (never includes .env or data/)
 npm test          # node --test
 ```
 
@@ -271,7 +283,8 @@ src/
   gmTutorial.js         /gm tutorial start, with its steps in gmTutorialContent.js
   pidFile.js            data/bot.pid, so the manager can tell when the bot is already running
   commands/             one file per slash command (commands/gm.js gathers the GM-only parts)
-manager/                the Savage Dice Manager: a local page that starts, stops and watches the bot
+manager/                the Savage Dice Manager: a local page that starts, stops and watches the bot,
+                        and the setup wizard (setup.js checks the token with Discord and writes .env)
 scripts/                launcher shortcut and server-inspection helpers (they never print the token)
 test/                   tests, using fake Discord objects
 ```

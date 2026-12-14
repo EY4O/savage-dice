@@ -10,6 +10,7 @@ data/
 *.db-wal
 
 node_modules/
+dist/
 *.log
 *.lnk
 .claude/

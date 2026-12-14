@@ -12,6 +12,7 @@
     --green: #3ba55d; --amber: #e0a030; --red: #e5484d; --blue: #5865f2; --grey: #80848e;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; }
   main { max-width: 900px; margin: 0 auto; padding: 24px 20px 32px; display: grid; gap: 16px; }
   h1 { margin: 0; font-size: 22px; font-weight: 650; }
@@ -45,6 +46,28 @@
   #log .empty { color: var(--muted); font-family: system-ui, sans-serif; }
   #toast { min-height: 20px; color: var(--muted); font-size: 14px; }
   #toast.bad { color: #ff9b9e; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  nav { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px; }
+  button.tab { background: transparent; color: var(--muted); padding: 6px 16px; }
+  button.tab.on { background: var(--blue); color: #fff; }
+  .view { display: grid; gap: 16px; }
+  .intro { margin: 0; color: var(--muted); }
+  .step h2 { margin: 0 0 10px; font-size: 17px; display: flex; align-items: center; gap: 10px; }
+  .step .num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--line); font-size: 14px; flex: none; }
+  .step.complete .num { background: var(--green); }
+  .step ol { margin: 0 0 8px; padding-left: 22px; }
+  .step li { margin: 4px 0; }
+  .step p { margin: 8px 0 0; }
+  .step label { margin-top: 8px; }
+  .note { color: var(--muted); font-size: 14px; }
+  .done { color: #7fd99b; }
+  .bad { color: #ff9b9e; }
+  a { color: #8ea1ff; }
+  a.button { display: inline-block; font-weight: 600; color: #fff; background: var(--blue); border-radius: 6px; padding: 8px 16px; text-decoration: none; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  input[type=password] { flex: 1; min-width: 240px; font: 14px ui-monospace, Consolas, monospace; color: var(--text); background: #111214; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+  select { font: inherit; color: var(--text); background: #111214; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+  #tokenWarn { display: flex; align-items: center; gap: 12px; }
   .offline main > :not(.offline-note) { opacity: .4; pointer-events: none; }
   .offline-note { display: none; }
   .offline .offline-note { display: block; }
@@ -52,10 +75,69 @@
 </head>
 <body>
 <main>
-  <h1>🎲 Savage Dice Manager</h1>
+  <header>
+    <h1>🎲 Savage Dice Manager</h1>
+    <nav>
+      <button class="tab" id="tabDash">Bot</button>
+      <button class="tab" id="tabSetup">Setup</button>
+    </nav>
+  </header>
 
   <div class="panel warn offline-note">The manager window was closed, so this page can't reach it. Double-click <b>Savage Dice Manager</b> to open it again.</div>
-  <div class="panel warn" id="tokenWarn" hidden>The bot has no token yet. Put it in the <b>.env</b> file in the bot's folder (see the README), then press Start.</div>
+
+  <!-- ===== Setup wizard ===== -->
+  <div id="setupView" class="view" hidden>
+    <p class="intro">Four steps, about 10 minutes, once. You'll make your own copy of the bot in Discord, then tell it which server to join.</p>
+
+    <section class="panel step" id="step1">
+      <h2><span class="num">1</span> Make your bot in Discord</h2>
+      <ol>
+        <li>Open the <a href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer">Discord Developer Portal</a> and sign in with your Discord account.</li>
+        <li>Click <b>New Application</b>. Name it (for example "Savage Dice") and click <b>Create</b>.</li>
+        <li>On the left, click <b>Bot</b>. Then click <b>Reset Token</b> and <b>Copy</b>.</li>
+      </ol>
+      <p class="note">🔑 The token is your bot's password. Don't post it anywhere. This page saves it only on this computer.</p>
+    </section>
+
+    <section class="panel step" id="step2">
+      <h2><span class="num">2</span> Paste your bot's token</h2>
+      <p id="tokenHave" class="done" hidden>✔ A token is already saved. Paste a new one only if you want to change it.</p>
+      <div class="row">
+        <input type="password" id="token" placeholder="Paste the token here" autocomplete="off" spellcheck="false" aria-label="Bot token">
+        <button id="saveToken">Check and save</button>
+      </div>
+      <p id="tokenResult" role="status"></p>
+    </section>
+
+    <section class="panel step" id="step3">
+      <h2><span class="num">3</span> Add the bot to your server</h2>
+      <p>You need to own the server, or have "Manage Server" there.</p>
+      <div class="row">
+        <a class="button" id="inviteLink" target="_blank" rel="noopener noreferrer" hidden>Open the invite link</a>
+        <button id="checkServers">I've added it: check</button>
+      </div>
+      <p id="serversResult" role="status"></p>
+      <label id="mainServerRow" hidden>Your main server:
+        <select id="mainServer"></select>
+      </label>
+    </section>
+
+    <section class="panel step" id="step4">
+      <h2><span class="num">4</span> Finish</h2>
+      <label><input type="checkbox" class="setting" data-key="startOnOpen"> Start the bot whenever this manager opens</label>
+      <label><input type="checkbox" class="setting" data-key="autoRestart"> Restart the bot if it crashes</label>
+      <div class="row">
+        <button id="shortcuts" class="quiet" hidden>Put shortcuts on my desktop</button>
+        <button class="start" id="finish">▶ Start the bot</button>
+      </div>
+      <p id="finishResult" role="status"></p>
+      <p class="note">When the bot joins your server, it sets everything up by itself: roles, channels and a private GM screen.</p>
+    </section>
+  </div>
+
+  <!-- ===== Dashboard ===== -->
+  <div id="dashView" class="view">
+  <div class="panel warn" id="tokenWarn" hidden>The bot isn't set up yet. <button id="goSetup">Set it up</button></div>
 
   <section class="panel status">
     <div class="dot" id="dot"></div>
@@ -71,8 +153,8 @@
   </section>
 
   <section class="panel options">
-    <label><input type="checkbox" id="autoRestart"> Restart the bot if it crashes</label>
-    <label><input type="checkbox" id="startOnOpen"> Start the bot when this manager opens</label>
+    <label><input type="checkbox" class="setting" data-key="autoRestart"> Restart the bot if it crashes</label>
+    <label><input type="checkbox" class="setting" data-key="startOnOpen"> Start the bot when this manager opens</label>
     <button class="quiet" id="invite" hidden>Copy invite link</button>
   </section>
 
@@ -85,6 +167,7 @@
     </div>
     <div id="log"><div class="empty">Nothing yet. Press Start.</div></div>
   </section>
+  </div>
 </main>
 
 <script>
@@ -145,9 +228,10 @@ function render(s) {
   $('start').disabled = busy || live;
   $('stop').disabled = busy || !live || s.state === 'stopping';
   $('restart').disabled = busy || !live || s.state === 'stopping';
-  $('autoRestart').checked = s.settings?.autoRestart;
-  $('startOnOpen').checked = s.settings?.startOnOpen;
+  for (const box of document.querySelectorAll('.setting')) box.checked = Boolean(s.settings?.[box.dataset.key]);
   $('invite').hidden = !s.invite;
+  $('finish').disabled = busy || live;
+  $('finish').textContent = live ? '✔ The bot is running' : '▶ Start the bot';
 }
 
 function addLines(lines) {
@@ -202,9 +286,9 @@ $('start').onclick = () => act('/api/start');
 $('stop').onclick = () => act('/api/stop');
 $('restart').onclick = () => act('/api/restart');
 $('clear').onclick = async () => { await api('/api/clear-logs', {}); $('log').innerHTML = '<div class="empty">Cleared.</div>'; };
-for (const id of ['autoRestart', 'startOnOpen']) {
-  $(id).onchange = async (e) => {
-    await api('/api/settings', { [id]: e.target.checked });
+for (const box of document.querySelectorAll('.setting')) {
+  box.onchange = async (e) => {
+    await api('/api/settings', { [box.dataset.key]: e.target.checked });
     toast('Saved.');
     refresh();
   };
@@ -218,8 +302,110 @@ $('invite').onclick = async () => {
   }
 };
 
-refresh();
-setInterval(refresh, 1500);
+// ----- Setup wizard -----
+function say(id, text, kind) {
+  $(id).textContent = text;
+  $(id).className = kind ?? '';
+}
+
+function show(view) {
+  $('setupView').hidden = view !== 'setup';
+  $('dashView').hidden = view === 'setup';
+  $('tabSetup').classList.toggle('on', view === 'setup');
+  $('tabDash').classList.toggle('on', view !== 'setup');
+  if (location.hash !== (view === 'setup' ? '#setup' : '')) history.replaceState(null, '', view === 'setup' ? '#setup' : location.pathname);
+  if (view === 'setup') loadSetup();
+}
+
+function setInvite(url) {
+  $('inviteLink').hidden = !url;
+  if (url) $('inviteLink').href = url;
+}
+
+async function loadSetup() {
+  const s = await api('/api/setup');
+  $('tokenHave').hidden = !s.tokenSet;
+  $('step2').classList.toggle('complete', s.tokenSet);
+  $('step1').classList.toggle('complete', s.tokenSet);
+  setInvite(s.invite);
+  $('shortcuts').hidden = !s.windows;
+  return s;
+}
+
+$('saveToken').onclick = async () => {
+  const input = $('token');
+  if (!input.value.trim()) return say('tokenResult', 'Paste the token first.', 'bad');
+  $('saveToken').disabled = true;
+  say('tokenResult', 'Checking with Discord…');
+  try {
+    const r = await api('/api/setup/token', { token: input.value });
+    if (!r.ok) return say('tokenResult', r.message, 'bad');
+    input.value = '';
+    const lines = [`✔ Saved. Your bot is called ${r.botName}.`];
+    if (r.isPublic) lines.push('Tip: on the Bot tab, you can turn off "Public Bot" so only you can add it to servers.');
+    say('tokenResult', lines.join(' '), 'done');
+    $('tokenHave').hidden = true;
+    $('step1').classList.add('complete');
+    $('step2').classList.add('complete');
+    setInvite(r.invite);
+    if (r.restartNeeded) {
+      say('finishResult', 'The bot is running with the old token. Press Restart on the Bot tab to use the new one.');
+    }
+  } catch (err) {
+    say('tokenResult', `That didn't work: ${err.message}`, 'bad');
+  } finally {
+    $('saveToken').disabled = false;
+  }
+};
+$('token').onkeydown = (e) => { if (e.key === 'Enter') $('saveToken').click(); };
+
+$('checkServers').onclick = async () => {
+  say('serversResult', 'Asking Discord…');
+  const r = await api('/api/setup/servers', {});
+  if (!r.ok) return say('serversResult', r.message, 'bad');
+  if (!r.servers.length) {
+    $('mainServerRow').hidden = true;
+    return say('serversResult', 'It isn\'t in any server yet. Open the invite link, pick your server and click Authorize, then check again.', 'bad');
+  }
+  $('step3').classList.add('complete');
+  say('serversResult', `✔ It's in: ${r.servers.map((g) => g.name).join(', ')}.`, 'done');
+  const sel = $('mainServer');
+  sel.replaceChildren(...r.servers.map((g) => new Option(g.name, g.id, false, g.id === r.guildId)));
+  $('mainServerRow').hidden = r.servers.length < 2;
+  if (!r.servers.some((g) => g.id === r.guildId)) await api('/api/setup/server', { guildId: sel.value });
+};
+$('mainServer').onchange = async (e) => {
+  const r = await api('/api/setup/server', { guildId: e.target.value });
+  say('serversResult', r.ok ? '✔ Saved.' : r.message, r.ok ? 'done' : 'bad');
+};
+
+$('shortcuts').onclick = async () => {
+  say('finishResult', 'Making shortcuts…');
+  const r = await api('/api/setup/shortcuts', {});
+  say('finishResult', r.message, r.ok ? 'done' : 'bad');
+};
+
+$('finish').onclick = async () => {
+  const s = await api('/api/setup');
+  if (!s.tokenSet) return say('finishResult', 'Save your bot\'s token first (step 2).', 'bad');
+  show('dash');
+  act('/api/start');
+};
+
+$('tabDash').onclick = () => show('dash');
+$('tabSetup').onclick = () => show('setup');
+$('goSetup').onclick = () => show('setup');
+
+(async () => {
+  let first = 'dash';
+  try {
+    const s = await api('/api/setup');
+    if (location.hash === '#setup' || !s.tokenSet) first = 'setup';
+  } catch { /* refresh() shows the offline note */ }
+  show(first);
+  refresh();
+  setInterval(refresh, 1500);
+})();
 </script>
 </body>
 </html>
