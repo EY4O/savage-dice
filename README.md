@@ -4,6 +4,10 @@
 
 It rolls the dice, keeps everyone's character sheets, deals the initiative cards and tracks Bennies and Wounds. The GM gets a private screen for secret rolls and monsters. The maths and bookkeeping are done for you, so the table can focus on the story.
 
+### ⬇️ [Download Savage Dice](https://github.com/EY4O/savage-dice/releases/latest/download/Savage-Dice.zip)
+
+Unzip it, then double-click **Install Savage Dice** ([full steps below](#the-easy-way-windows)). Free, and always the newest version. [What's new](https://github.com/EY4O/savage-dice/releases)
+
 > Savage Dice is a free fan project. It is **not** made or endorsed by Pinnacle Entertainment Group, who own Savage Worlds. All rules explanations in the bot are short summaries in our own words. To play, you'll want the *Savage Worlds Adventure Edition* rulebook.
 
 **Contents:** [What it does](#what-it-does) · [Set it up (step by step)](#set-it-up-step-by-step) · [Your first game](#your-first-game) · [Commands](#commands) · [Something's not working?](#somethings-not-working) · [For developers](#for-developers)
@@ -35,7 +39,7 @@ You'll need:
 
 ### The easy way (Windows)
 
-1. Get the Savage Dice folder (step 2 below) and unzip it.
+1. [Download **Savage-Dice.zip**](https://github.com/EY4O/savage-dice/releases/latest/download/Savage-Dice.zip) and unzip it somewhere you'll find again, such as your Documents folder.
 2. Double-click **`Install Savage Dice.cmd`**. It installs Node.js if you don't have it (it asks first), gets what the bot needs, and opens a setup page in your browser.
 3. Follow the four steps on that page: make your bot in Discord, paste its token, add it to your server, and press **Start**. The page checks your token with Discord and saves it on your computer, so you never edit a file by hand.
 
@@ -52,9 +56,11 @@ Node.js is the free program that runs the bot.
 
 ### 2. Download Savage Dice
 
-On this GitHub page, click the green **Code** button → **Download ZIP**. Unzip it somewhere you'll find it again, such as your Documents folder.
+[Download **Savage-Dice.zip**](https://github.com/EY4O/savage-dice/releases/latest/download/Savage-Dice.zip) (always the newest version) and unzip it somewhere you'll find it again, such as your Documents folder.
 
 *(If you use git: `git clone` this repository instead.)*
+
+**Updating later:** download the newest zip and unzip it over your old folder. Your token (`.env`) and campaigns (`data/`) aren't in the zip, so they stay as they are.
 
 ### 3. Create your bot in Discord
 
