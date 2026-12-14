@@ -290,3 +290,7 @@ test/                   tests, using fake Discord objects
 ```
 
 Contributions are welcome. Please keep player-facing text short and in plain words, and don't copy rulebook text.
+
+## License
+
+The code is [MIT](LICENSE): free to use, change and share, as long as the copyright notice stays with it. That covers Savage Dice itself, not Savage Worlds, which belongs to Pinnacle Entertainment Group (see the note at the top).
