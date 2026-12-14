@@ -11,6 +11,7 @@ import { refreshScheduleCard } from './scheduleChannel.js';
 import { ensureBuilderCard } from './heroBuilder.js';
 import { ensureVoiceChannelsQuietly } from './voice.js';
 import { startBackups } from './backup.js';
+import { writePidFile, removePidFile } from './pidFile.js';
 
 if (!process.env.DISCORD_TOKEN) {
   console.error('Missing DISCORD_TOKEN. Copy .env.example to .env and fill it in.');
@@ -103,10 +104,22 @@ client.on(Events.InteractionCreate, async (interaction) => {
   }
 });
 
-process.on('SIGINT', () => {
+// Tell the manager app (and anyone else) that the bot is running, and tidy up on the way out.
+writePidFile();
+process.on('exit', () => removePidFile());
+
+let stopping = false;
+function shutdown() {
+  if (stopping) return;
+  stopping = true;
+  console.log('Shutting down.');
   client.destroy();
-  db.raw.close();
+  try { db.raw.close(); } catch { /* already closed */ }
   process.exit(0);
-});
+}
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
+// The manager app asks politely over its IPC channel (Windows has no real SIGINT for child processes).
+process.on('message', (m) => { if (m === 'shutdown') shutdown(); });
 
 client.login(process.env.DISCORD_TOKEN);

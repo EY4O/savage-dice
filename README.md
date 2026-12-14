@@ -81,7 +81,7 @@ Pick your server and click **Authorize**. This gives the bot only what it needs:
 
 ### 6. Start the bot
 
-- **Windows:** double-click **`Start Savage Dice.cmd`**. The first time, it installs what it needs, which takes a minute. When the window says **"Logged in as …"**, the bot is online. **Keep that window open while you play**, and close it to turn the bot off. Want a desktop shortcut? Right-click `scripts/make-desktop-shortcut.ps1` → **Run with PowerShell**.
+- **Windows:** double-click **`Start Savage Dice.cmd`**. The first time, it installs what it needs, which takes a minute. When the window says **"Logged in as …"**, the bot is online. **Keep that window open while you play**, and close it to turn the bot off. Want desktop shortcuts (for this and for the manager below)? Right-click `scripts/make-desktop-shortcut.ps1` → **Run with PowerShell**.
 - **Mac or Linux:** open a Terminal in the Savage Dice folder and run these three commands, one at a time:
 
   ```
@@ -93,6 +93,8 @@ Pick your server and click **Authorize**. This gives the bot only what it needs:
   Keep the Terminal open while you play. Next time, just run `npm start` (or `npm run deploy` first if you've updated the bot).
 
 Your computer has to stay awake during the game, or the bot goes offline.
+
+**Rather use buttons?** Double-click **`Savage Dice Manager.cmd`** (or run `npm run manager`). It opens a page in your browser with **Start**, **Stop** and **Restart** buttons, shows what the bot is saying, and can restart the bot by itself if it crashes. Tick "Start the bot when this manager opens" and the manager is all you need to open. Keep its small window open (minimizing it is fine); closing it stops the bot. The page only works on your own computer, and it never shows your token.
 
 ### 7. Your server sets itself up
 
@@ -203,7 +205,8 @@ GM-only commands live under **`/gm`** (plus `/dm` and `/npc`). All three are hid
 | Problem | Try this |
 |---|---|
 | No `/` commands show up | Make sure the bot is running. Check `GUILD_ID` in `.env` is your server's ID. Restart the bot, then restart Discord (Ctrl+R). |
-| The bot is "offline" | The launcher window (or Terminal) has to stay open, and the computer has to stay awake. |
+| The bot is "offline" | The launcher window (or Terminal) has to stay open, and the computer has to stay awake. The manager page shows what the bot last said. |
+| The manager says "Running in another window" | The bot was started some other way. Press **Stop** on the manager page, then **Start**, so the manager can show its messages. |
 | "Missing Permissions" or "Missing Access" in the report | Server Settings → Roles: drag the bot's role above GM and Players, then `/dm setup-server`. |
 | A player can see `#dm-screen` | They probably have the GM role, or an admin role. Players should have only the Players role. |
 | `@Players` reminders don't ping | Server Settings → Roles → Players → turn on "Allow anyone to @mention this role", or move the bot's role above it and run `/dm setup-server`. |
@@ -220,6 +223,7 @@ Built with [discord.js](https://discord.js.org) v14 and Node's built-in SQLite (
 npm install
 npm run deploy    # register slash commands with your server (GUILD_ID), instantly
 npm start         # run the bot
+npm run manager   # control panel at http://127.0.0.1:4747 (MANAGER_PORT to change it)
 npm test          # node --test
 ```
 
@@ -265,7 +269,9 @@ src/
   powerinfo.js          /power reference (ditto)
   tutorialContent.js    /tutorial: "The Goblin Bridge"
   gmTutorial.js         /gm tutorial start, with its steps in gmTutorialContent.js
+  pidFile.js            data/bot.pid, so the manager can tell when the bot is already running
   commands/             one file per slash command (commands/gm.js gathers the GM-only parts)
+manager/                the Savage Dice Manager: a local page that starts, stops and watches the bot
 scripts/                launcher shortcut and server-inspection helpers (they never print the token)
 test/                   tests, using fake Discord objects
 ```

@@ -9,6 +9,7 @@
   },
   "scripts": {
     "start": "node src/index.js",
+    "manager": "node manager/server.js --open",
     "deploy": "node src/deploy-commands.js",
     "test": "node --test test/"
   },
